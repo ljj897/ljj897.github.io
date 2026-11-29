@@ -1,0 +1,335 @@
+<!DOCTYPE html><html lang="zh-CN" data-theme="light"><head><meta charset="UTF-8"><meta http-equiv="X-UA-Compatible" content="IE=edge"><meta name="viewport" content="width=device-width, initial-scale=1.0,viewport-fit=cover"><title>数字电源控制基石：抗积分饱和 PID 与位置/增量式算法深度对比（附 C 语言精华实现） | 陀飞轮@BLOG</title><meta name="author" content="林俊杰"><meta name="copyright" content="林俊杰"><meta name="format-detection" content="telephone=no"><meta name="theme-color" content="#ffffff"><meta name="description" content="写在前面：很多软件工程师刚从业务代码或普通单片机转入数字电源、光伏逆变器或储能 PCS 开发时，最容易踩的一个坑就是——把教科书上的标准 PID 公式直接搬进 100kHz 的定时器中断里。结果往往是：稳态看着还行，一旦开机软启动或者负载突然阶跃，输出电压直接飙出一个吓人的尖峰，轻则触发硬件过压保护（OVP），重则直接炸管（MOSFET&#x2F;IGBT 击穿）。 罪魁祸首，往往就是执行器饱和">
+<meta property="og:type" content="article">
+<meta property="og:title" content="数字电源控制基石：抗积分饱和 PID 与位置&#x2F;增量式算法深度对比（附 C 语言精华实现）">
+<meta property="og:url" content="https://ljj897.github.io/2026/11/29/digital-power-anti-windup-pid/index.html">
+<meta property="og:site_name" content="陀飞轮@BLOG">
+<meta property="og:description" content="写在前面：很多软件工程师刚从业务代码或普通单片机转入数字电源、光伏逆变器或储能 PCS 开发时，最容易踩的一个坑就是——把教科书上的标准 PID 公式直接搬进 100kHz 的定时器中断里。结果往往是：稳态看着还行，一旦开机软启动或者负载突然阶跃，输出电压直接飙出一个吓人的尖峰，轻则触发硬件过压保护（OVP），重则直接炸管（MOSFET&#x2F;IGBT 击穿）。 罪魁祸首，往往就是执行器饱和">
+<meta property="og:locale" content="zh_CN">
+<meta property="og:image" content="https://ljj897.github.io/2026/11/29/digital-power-anti-windup-pid/fig2_antiwindup_sim.png">
+<meta property="article:published_time" content="2026-11-29T08:55:00.000Z">
+<meta property="article:modified_time" content="2026-11-29T08:54:37.736Z">
+<meta property="article:author" content="林俊杰">
+<meta property="article:tag" content="数字电源">
+<meta property="article:tag" content="PID控制">
+<meta property="article:tag" content="抗积分饱和">
+<meta property="article:tag" content="STM32G4">
+<meta property="article:tag" content="C2000">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:image" content="https://ljj897.github.io/2026/11/29/digital-power-anti-windup-pid/fig2_antiwindup_sim.png"><link rel="shortcut icon" href="/images/favicon.ico"><link rel="canonical" href="https://ljj897.github.io/2026/11/29/digital-power-anti-windup-pid/index.html"><link rel="preconnect" href="//cdn.jsdelivr.net"/><link rel="preconnect" href="//busuanzi.ibruce.info"/><link rel="stylesheet" href="/css/index.css?v=4.13.0"><link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free@6.5.1/css/all.min.css"><link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fancyapps/ui@5.0.33/dist/fancybox/fancybox.min.css" media="print" onload="this.media='all'"><script>const GLOBAL_CONFIG = {
+  root: '/',
+  algolia: undefined,
+  localSearch: {"path":"/search.xml","preload":false,"top_n_per_article":1,"unescape":false,"languages":{"hits_empty":"找不到您查询的内容：${query}","hits_stats":"共找到 ${hits} 篇文章"}},
+  translate: undefined,
+  noticeOutdate: undefined,
+  highlight: {"plugin":"highlight.js","highlightCopy":true,"highlightLang":true,"highlightHeightLimit":false},
+  copy: {
+    success: '复制成功',
+    error: '复制错误',
+    noSupport: '浏览器不支持'
+  },
+  relativeDate: {
+    homepage: false,
+    post: false
+  },
+  runtime: '',
+  dateSuffix: {
+    just: '刚刚',
+    min: '分钟前',
+    hour: '小时前',
+    day: '天前',
+    month: '个月前'
+  },
+  copyright: undefined,
+  lightbox: 'fancybox',
+  Snackbar: undefined,
+  infinitegrid: {
+    js: 'https://cdn.jsdelivr.net/npm/@egjs/infinitegrid@4.11.1/dist/infinitegrid.min.js',
+    buttonText: '加载更多'
+  },
+  isPhotoFigcaption: false,
+  islazyload: true,
+  isAnchor: false,
+  percent: {
+    toc: true,
+    rightside: false,
+  },
+  autoDarkmode: false
+}</script><script id="config-diff">var GLOBAL_CONFIG_SITE = {
+  title: '数字电源控制基石：抗积分饱和 PID 与位置/增量式算法深度对比（附 C 语言精华实现）',
+  isPost: true,
+  isHome: false,
+  isHighlightShrink: false,
+  isToc: true,
+  postUpdate: '2026-11-29 16:54:37'
+}</script><script>(win=>{
+      win.saveToLocal = {
+        set: (key, value, ttl) => {
+          if (ttl === 0) return
+          const now = Date.now()
+          const expiry = now + ttl * 86400000
+          const item = {
+            value,
+            expiry
+          }
+          localStorage.setItem(key, JSON.stringify(item))
+        },
+      
+        get: key => {
+          const itemStr = localStorage.getItem(key)
+      
+          if (!itemStr) {
+            return undefined
+          }
+          const item = JSON.parse(itemStr)
+          const now = Date.now()
+      
+          if (now > item.expiry) {
+            localStorage.removeItem(key)
+            return undefined
+          }
+          return item.value
+        }
+      }
+    
+      win.getScript = (url, attr = {}) => new Promise((resolve, reject) => {
+        const script = document.createElement('script')
+        script.src = url
+        script.async = true
+        script.onerror = reject
+        script.onload = script.onreadystatechange = function() {
+          const loadState = this.readyState
+          if (loadState && loadState !== 'loaded' && loadState !== 'complete') return
+          script.onload = script.onreadystatechange = null
+          resolve()
+        }
+
+        Object.keys(attr).forEach(key => {
+          script.setAttribute(key, attr[key])
+        })
+
+        document.head.appendChild(script)
+      })
+    
+      win.getCSS = (url, id = false) => new Promise((resolve, reject) => {
+        const link = document.createElement('link')
+        link.rel = 'stylesheet'
+        link.href = url
+        if (id) link.id = id
+        link.onerror = reject
+        link.onload = link.onreadystatechange = function() {
+          const loadState = this.readyState
+          if (loadState && loadState !== 'loaded' && loadState !== 'complete') return
+          link.onload = link.onreadystatechange = null
+          resolve()
+        }
+        document.head.appendChild(link)
+      })
+    
+      win.activateDarkMode = () => {
+        document.documentElement.setAttribute('data-theme', 'dark')
+        if (document.querySelector('meta[name="theme-color"]') !== null) {
+          document.querySelector('meta[name="theme-color"]').setAttribute('content', '#0d0d0d')
+        }
+      }
+      win.activateLightMode = () => {
+        document.documentElement.setAttribute('data-theme', 'light')
+        if (document.querySelector('meta[name="theme-color"]') !== null) {
+          document.querySelector('meta[name="theme-color"]').setAttribute('content', '#ffffff')
+        }
+      }
+      const t = saveToLocal.get('theme')
+    
+        if (t === 'dark') activateDarkMode()
+        else if (t === 'light') activateLightMode()
+      
+      const asideStatus = saveToLocal.get('aside-status')
+      if (asideStatus !== undefined) {
+        if (asideStatus === 'hide') {
+          document.documentElement.classList.add('hide-aside')
+        } else {
+          document.documentElement.classList.remove('hide-aside')
+        }
+      }
+    
+      const detectApple = () => {
+        if(/iPad|iPhone|iPod|Macintosh/.test(navigator.userAgent)){
+          document.documentElement.classList.add('apple')
+        }
+      }
+      detectApple()
+    })(window)</script><link rel="stylesheet" href="/css/mystyle.css"><meta name="generator" content="Hexo 7.3.0"></head><body><div id="sidebar"><div id="menu-mask"></div><div id="sidebar-menus"><div class="avatar-img is-center"><img src= "/img/loading.gif" data-lazy-src="/img/me.png" onerror="onerror=null;src='/img/friend_404.gif'" alt="avatar"/></div><div class="sidebar-site-data site-data is-center"><a href="/archives/"><div class="headline">文章</div><div class="length-num">9</div></a><a href="/tags/"><div class="headline">标签</div><div class="length-num">13</div></a><a href="/categories/"><div class="headline">分类</div><div class="length-num">5</div></a></div><hr class="custom-hr"/><div class="menus_items"><div class="menus_item"><a class="site-page" href="/"><i class="fa-fw fas fa-home"></i><span> 主页</span></a></div><div class="menus_item"><a class="site-page group" href="javascript:void(0);"><span> 博文</span><i class="fas fa-chevron-down"></i></a><ul class="menus_item_child"><li><a class="site-page child" href="/categories/"><i class="fa-fw fa fa-archive"></i><span> 分类</span></a></li><li><a class="site-page child" href="/tags/"><i class="fa-fw fa fa-tags"></i><span> 标签</span></a></li><li><a class="site-page child" href="/archives/"><i class="fa-fw fa fa-folder-open"></i><span> 归档</span></a></li></ul></div><div class="menus_item"><a class="site-page group" href="javascript:void(0);"><span> 生活</span><i class="fas fa-chevron-down"></i></a><ul class="menus_item_child"><li><a class="site-page child" href="/shuoshuo/"><i class="fa-fw fa fa-comments-o"></i><span> 分享</span></a></li><li><a class="site-page child" href="/photos/"><i class="fa-fw fa fa-camera-retro"></i><span> 相册</span></a></li></ul></div><div class="menus_item"><a class="site-page" href="/links/"><i class="fa-fw fa fa-link"></i><span> 友链</span></a></div><div class="menus_item"><a class="site-page" href="/comment/"><i class="fa-fw fa fa-paper-plane"></i><span> 留言板</span></a></div><div class="menus_item"><a class="site-page" href="/about/"><i class="fa-fw fas fa-heart"></i><span> 关于笔者</span></a></div></div></div></div><div class="post" id="body-wrap"><header class="post-bg" id="page-header" style="background-image: url('/2026/11/29/digital-power-anti-windup-pid/fig2_antiwindup_sim.png')"><nav id="nav"><span id="blog-info"><a href="/" title="陀飞轮@BLOG"><img class="site-icon" src= "/img/loading.gif" data-lazy-src="/img/logo.png"/><span class="site-name">陀飞轮@BLOG</span></a></span><div id="menus"><div id="search-button"><a class="site-page social-icon search" href="javascript:void(0);"><i class="fas fa-search fa-fw"></i><span> 搜索</span></a></div><div class="menus_items"><div class="menus_item"><a class="site-page" href="/"><i class="fa-fw fas fa-home"></i><span> 主页</span></a></div><div class="menus_item"><a class="site-page group" href="javascript:void(0);"><span> 博文</span><i class="fas fa-chevron-down"></i></a><ul class="menus_item_child"><li><a class="site-page child" href="/categories/"><i class="fa-fw fa fa-archive"></i><span> 分类</span></a></li><li><a class="site-page child" href="/tags/"><i class="fa-fw fa fa-tags"></i><span> 标签</span></a></li><li><a class="site-page child" href="/archives/"><i class="fa-fw fa fa-folder-open"></i><span> 归档</span></a></li></ul></div><div class="menus_item"><a class="site-page group" href="javascript:void(0);"><span> 生活</span><i class="fas fa-chevron-down"></i></a><ul class="menus_item_child"><li><a class="site-page child" href="/shuoshuo/"><i class="fa-fw fa fa-comments-o"></i><span> 分享</span></a></li><li><a class="site-page child" href="/photos/"><i class="fa-fw fa fa-camera-retro"></i><span> 相册</span></a></li></ul></div><div class="menus_item"><a class="site-page" href="/links/"><i class="fa-fw fa fa-link"></i><span> 友链</span></a></div><div class="menus_item"><a class="site-page" href="/comment/"><i class="fa-fw fa fa-paper-plane"></i><span> 留言板</span></a></div><div class="menus_item"><a class="site-page" href="/about/"><i class="fa-fw fas fa-heart"></i><span> 关于笔者</span></a></div></div><div id="toggle-menu"><a class="site-page" href="javascript:void(0);"><i class="fas fa-bars fa-fw"></i></a></div></div></nav><div id="post-info"><h1 class="post-title">数字电源控制基石：抗积分饱和 PID 与位置/增量式算法深度对比（附 C 语言精华实现）</h1><div id="post-meta"><div class="meta-firstline"><span class="post-meta-date"><i class="far fa-calendar-alt fa-fw post-meta-icon"></i><span class="post-meta-label">发表于</span><time class="post-meta-date-created" datetime="2026-11-29T08:55:00.000Z" title="发表于 2026-11-29 16:55:00">2026-11-29</time><span class="post-meta-separator">|</span><i class="fas fa-history fa-fw post-meta-icon"></i><span class="post-meta-label">更新于</span><time class="post-meta-date-updated" datetime="2026-11-29T08:54:37.736Z" title="更新于 2026-11-29 16:54:37">2026-11-29</time></span><span class="post-meta-categories"><span class="post-meta-separator">|</span><i class="fas fa-inbox fa-fw post-meta-icon"></i><a class="post-meta-categories" href="/categories/%E6%95%B0%E5%AD%97%E7%94%B5%E6%BA%90%E4%B8%8E%E5%82%A8%E8%83%BD/">数字电源与储能</a></span></div><div class="meta-secondline"><span class="post-meta-separator">|</span><span class="post-meta-pv-cv" id="" data-flag-title="数字电源控制基石：抗积分饱和 PID 与位置/增量式算法深度对比（附 C 语言精华实现）"><i class="far fa-eye fa-fw post-meta-icon"></i><span class="post-meta-label">阅读量:</span><span id="busuanzi_value_page_pv"><i class="fa-solid fa-spinner fa-spin"></i></span></span></div></div></div></header><main class="layout" id="content-inner"><div id="post"><article class="post-content" id="article-container"><blockquote>
+<p><strong>写在前面</strong>：很多软件工程师刚从业务代码或普通单片机转入<strong>数字电源、光伏逆变器或储能 PCS</strong> 开发时，最容易踩的一个坑就是——把教科书上的标准 PID 公式直接搬进 100kHz 的定时器中断里。结果往往是：稳态看着还行，一旦<strong>开机软启动</strong>或者<strong>负载突然阶跃</strong>，输出电压直接飙出一个吓人的尖峰，轻则触发硬件过压保护（OVP），重则直接炸管（MOSFET&#x2F;IGBT 击穿）。</p>
+<p>罪魁祸首，往往就是<strong>执行器饱和导致的“积分跑飞”（Integrator Windup）</strong>。</p>
+</blockquote>
+<p>本文将从软件工程师最关心的<strong>算法本质、方案对比与工业级 C 语言精华实现</strong>出发，结合<strong>双向 Buck-Boost 硬件拓扑</strong>，把抗积分饱和（Anti-Windup）彻底讲透。</p>
+<hr>
+<h2 id="一、-为什么直接套-PID-会在数字电源里“过冲炸管”？"><a href="#一、-为什么直接套-PID-会在数字电源里“过冲炸管”？" class="headerlink" title="一、 为什么直接套 PID 会在数字电源里“过冲炸管”？"></a>一、 为什么直接套 PID 会在数字电源里“过冲炸管”？</h2><p>在纯软件的世界里，一个浮点数可以加到 10000；但在电力电子硬件世界里，<strong>执行器永远存在物理极限</strong>。</p>
+<p><img src= "/img/loading.gif" data-lazy-src="/fig1_buckboost_loop.png" alt="数字电源双向Buck-Boost闭环与硬件饱和关系图"></p>
+<p>以光储系统中最常见的<strong>四开关双向 Buck-Boost 变换器</strong>为例：</p>
+<ol>
+<li><strong>物理边界</strong>：硬件 PWM 模块输出的占空比 $D$ 绝对不可能超过 $[0, D_{\max}]$（比如最大占空比限制在 $0.85$ 或 $0.90$）。</li>
+<li><strong>开机&#x2F;重载瞬间的恶性循环</strong>：<ul>
+<li>假设输入 $V_{in} &#x3D; 24\text{V}$，目标输出 $V_{ref} &#x3D; 12\text{V}$。开机瞬间输出电容电压为 $0\text{V}$，误差 $e(k) &#x3D; V_{ref} - V_{fb}$ 极大。</li>
+<li>控制器算出的理论占空比 $u_{raw}$ 远超 $0.85$，但硬件限幅器只能输出 $D &#x3D; 0.85$。</li>
+<li><strong>关键痛点来了</strong>：硬件已经全力以赴在给电感充磁、给电容充电了，但电容电压上升需要时间（受限于电感 $L$ 和电容 $C$ 的二阶惯性）。在这几毫秒内，误差 $e(k)$ 持续为正，<strong>标准 PID 里的积分项 $\sum e(k)$ 却不知道外面已经限幅了，依然在以 100kHz 的频率疯狂累加！</strong></li>
+</ul>
+</li>
+<li><strong>过冲爆发</strong>：<ul>
+<li>当 $V_{out}$ 终于追上 $12\text{V}$、误差降为 $0$ 时，积分器里已经攒下了一笔巨额“历史债务”（比如积分值已经累加到了 $1.3$，远超稳态所需的 $0.5$）。</li>
+<li>即使此时 $V_{out}$ 已经超过 $12\text{V}$（误差开始变负），只要积分项还没被消减到 $0.5$ 以下，PWM 占空比就会继续维持在高位，把多余的能量继续灌入输出电容——<strong>输出电压剧烈过冲，电感电流同步失控，直接触发炸管风险。</strong></li>
+</ul>
+</li>
+</ol>
+<hr>
+<h2 id="二、-算法底座对比：位置式-PI-vs-增量式-PI"><a href="#二、-算法底座对比：位置式-PI-vs-增量式-PI" class="headerlink" title="二、 算法底座对比：位置式 PI vs 增量式 PI"></a>二、 算法底座对比：位置式 PI vs 增量式 PI</h2><p>在数字电源（尤其是高频开关电源）中，由于电流采样存在高频开关噪声，微分项 $D$ 极易放大毛刺，工程上 <strong>80% 以上的环路（特别是电流内环与电压外环）首选 PI 控制</strong>（或在特定场合使用带低通滤波的 PID &#x2F; 2P2Z）。</p>
+<p>离散化后的两种经典形式在软件实现上有着截然不同的“性格”：</p>
+<table>
+<thead>
+<tr>
+<th align="left">对比维度</th>
+<th align="left">位置式 PI（Positional PI）</th>
+<th align="left">增量式 PI（Incremental PI）</th>
+</tr>
+</thead>
+<tbody><tr>
+<td align="left"><strong>离散公式</strong></td>
+<td align="left">$u(k) &#x3D; K_p e(k) + K_i \sum_{j&#x3D;0}^k e(j)$</td>
+<td align="left">$\Delta u(k) &#x3D; K_p [e(k) - e(k-1)] + K_i e(k)$ <br> $u(k) &#x3D; u(k-1) + \Delta u(k)$</td>
+</tr>
+<tr>
+<td align="left"><strong>物理输出</strong></td>
+<td align="left">直接算出当前 PWM 占空比绝对值</td>
+<td align="left">只算本次占空比的<strong>变化量</strong></td>
+</tr>
+<tr>
+<td align="left"><strong>内存与状态</strong></td>
+<td align="left">需维护显式累加器 <code>integral</code></td>
+<td align="left">只需保存 <code>last_error</code> 与 <code>last_out</code></td>
+</tr>
+<tr>
+<td align="left"><strong>对饱和的敏感度</strong></td>
+<td align="left"><strong>极高</strong>！若不做处理，<code>integral</code> 会无限跑飞</td>
+<td align="left"><strong>天然较优</strong>：因为 $u(k-1)$ 本身是被限幅后的值，不存在独立跑飞的累加器，但<strong>若不限制 $\Delta u$ 或直接拿未限幅的 $u(k-1)$ 递推，依然会饱和</strong></td>
+</tr>
+<tr>
+<td align="left"><strong>异常安全性</strong></td>
+<td align="left">若指针&#x2F;数据异常，输出可能瞬间跳变到极限</td>
+<td align="left">单次计算异常只影响增量，系统更平滑（无扰切换友好）</td>
+</tr>
+<tr>
+<td align="left"><strong>常见适用场景</strong></td>
+<td align="left">电压外环、与 TI DCL &#x2F; ST 标准库对接</td>
+<td align="left">电流内环、步进&#x2F;高频增量驱动</td>
+</tr>
+</tbody></table>
+<blockquote>
+<p><strong>核心结论</strong>：在工程实践中，<strong>“位置式 PI + 显式抗积分饱和”</strong> 依然是最清晰、最容易与双闭环限幅联动的方案；而增量式 PI 若要做到同样严谨，必须确保用于下一次递推的 <code>u(k-1)</code> 是<strong>经过物理限幅之后的值</strong>。</p>
+</blockquote>
+<hr>
+<h2 id="三、-四种抗积分饱和策略正面对比与仿真实测"><a href="#三、-四种抗积分饱和策略正面对比与仿真实测" class="headerlink" title="三、 四种抗积分饱和策略正面对比与仿真实测"></a>三、 四种抗积分饱和策略正面对比与仿真实测</h2><p>为了直观验证不同策略的效果，我们用 Python 搭建了一个二阶开关电源离散仿真模型（$V_{in}&#x3D;24\text{V} \to V_{ref}&#x3D;12\text{V}$，$D_{\max}&#x3D;0.85$，在 $20\text{ms}$ 处施加 $10\Omega \to 3\Omega$ 的负载阶跃突变），对比以下 4 种策略：</p>
+<p><img src= "/img/loading.gif" data-lazy-src="/fig2_antiwindup_sim.png" alt="开关电源开机软启动与负载突变下的4种PID策略仿真对比"></p>
+<p>结合上图实测波形与工业界应用（如 TI C2000 DCL 库与 ST AN5788），我们来拆解各自优劣：</p>
+<h3 id="1-无抗饱和（反面教材）"><a href="#1-无抗饱和（反面教材）" class="headerlink" title="1. 无抗饱和（反面教材）"></a>1. 无抗饱和（反面教材）</h3><ul>
+<li><strong>表现</strong>：红线在开机阶段积分器内部状态一路飙升至 <code>1.3</code> 以上，导致输出电压直接冲过 <code>17V</code>（超调 &gt; 40%！），随后又深度跌落振荡。</li>
+</ul>
+<h3 id="2-单纯积分限幅（Integrator-Clamping）"><a href="#2-单纯积分限幅（Integrator-Clamping）" class="headerlink" title="2. 单纯积分限幅（Integrator Clamping）"></a>2. 单纯积分限幅（Integrator Clamping）</h3><ul>
+<li><strong>做法</strong>：死板地把积分项限制在 <code>[-I_max, I_max]</code> 之间。</li>
+<li><strong>痛点</strong>：<code>I_max</code> 极难设定——设小了，输入电压跌落或重载时稳态占空比不够用（出现静差）；设大了，轻载时照样过冲。图中橙色虚线恢复速度明显慢于方案 3 和 4。</li>
+</ul>
+<h3 id="3-条件积分-钳位法（Clamping，TI-C2000-DCL-runPI-C1-核心逻辑）"><a href="#3-条件积分-钳位法（Clamping，TI-C2000-DCL-runPI-C1-核心逻辑）" class="headerlink" title="3. 条件积分 &#x2F; 钳位法（Clamping，TI C2000 DCL_runPI_C1 核心逻辑）"></a>3. 条件积分 &#x2F; 钳位法（Clamping，TI C2000 <code>DCL_runPI_C1</code> 核心逻辑）</h3><ul>
+<li><strong>核心思想</strong>：<strong>“饱和且误差同向，就冻结积分；一旦误差反向，立刻解冻。”</strong></li>
+<li><strong>为什么聪明</strong>：只要总输出 $u$ 已经顶到天花板（$u \ge U_{\max}$）且误差还在往大了推（$e &gt; 0$），积分器就暂停工作；一旦 $V_{out}$ 稍微超过目标导致 $e &lt; 0$，积分器立刻恢复工作把输出拉回来，<strong>零滞后退出饱和</strong>！</li>
+</ul>
+<h3 id="4-反馈抑制法（Back-Calculation，ST-AN5788-与控制理论经典）"><a href="#4-反馈抑制法（Back-Calculation，ST-AN5788-与控制理论经典）" class="headerlink" title="4. 反馈抑制法（Back-Calculation，ST AN5788 与控制理论经典）"></a>4. 反馈抑制法（Back-Calculation，ST <code>AN5788</code> 与控制理论经典）</h3><ul>
+<li><strong>核心思想</strong>：算出限幅前后的差值 $\Delta u &#x3D; u_{sat} - u_{raw}$（饱和时为负值），乘以追踪系数 $K_c$ 反向喂给积分器，主动把多余的积分“泄放”掉。</li>
+<li><strong>为什么优秀</strong>：在模式切换（如 Buck 切 Boost、并网切离网）和强扰动下，退饱和过程极其平滑。</li>
+</ul>
+<p><img src= "/img/loading.gif" data-lazy-src="/fig3_signal_flow.png" alt="Clamping与Back-calculation内部信号流对比"></p>
+<h3 id="工程师选型速查表"><a href="#工程师选型速查表" class="headerlink" title="工程师选型速查表"></a>工程师选型速查表</h3><table>
+<thead>
+<tr>
+<th align="left">策略</th>
+<th align="left">CPU 计算开销</th>
+<th align="left">额外调参量</th>
+<th align="left">过冲抑制能力</th>
+<th align="left">退出饱和速度</th>
+<th align="left">工业界代表框架</th>
+</tr>
+</thead>
+<tbody><tr>
+<td align="left"><strong>无抗饱和</strong></td>
+<td align="left">最低</td>
+<td align="left">0</td>
+<td align="left">极差（易炸管）</td>
+<td align="left">极慢</td>
+<td align="left">仅限教学演示</td>
+</tr>
+<tr>
+<td align="left"><strong>单纯积分限幅</strong></td>
+<td align="left">低</td>
+<td align="left">2 个 ($I_{\min}, I_{\max}$)</td>
+<td align="left">一般（依赖工况）</td>
+<td align="left">较慢</td>
+<td align="left">早期简单单片机</td>
+</tr>
+<tr>
+<td align="left"><strong>条件积分 (Clamping)</strong></td>
+<td align="left"><strong>极低（仅多一次条件判断）</strong></td>
+<td align="left"><strong>0 个</strong></td>
+<td align="left"><strong>极佳</strong></td>
+<td align="left"><strong>极快（零滞后）</strong></td>
+<td align="left"><strong>TI C2000 DCL</strong></td>
+</tr>
+<tr>
+<td align="left"><strong>反馈抑制 (Back-Calc)</strong></td>
+<td align="left">中（多一次减法与乘法）</td>
+<td align="left">1 个 ($K_c$)</td>
+<td align="left"><strong>极佳</strong></td>
+<td align="left"><strong>极快且最平滑</strong></td>
+<td align="left"><strong>ST AN5788 &#x2F; Simulink</strong></td>
+</tr>
+</tbody></table>
+<hr>
+<h2 id="四、-核心精华-C-语言实现（可直接用于-STM32G4-C2000-中断）"><a href="#四、-核心精华-C-语言实现（可直接用于-STM32G4-C2000-中断）" class="headerlink" title="四、 核心精华 C 语言实现（可直接用于 STM32G4 &#x2F; C2000 中断）"></a>四、 核心精华 C 语言实现（可直接用于 STM32G4 &#x2F; C2000 中断）</h2><p>下面精炼出最核心的结构体与中断计算逻辑（去除了无关外设配置），采用 <code>float</code> 单精度浮点（C2000 FPU 与 STM32G4 硬件 FPU 单周期指令均原生加速）。</p>
+<h3 id="1-条件积分钳位法（Clamping-——-工业界性价比之王）"><a href="#1-条件积分钳位法（Clamping-——-工业界性价比之王）" class="headerlink" title="1. 条件积分钳位法（Clamping —— 工业界性价比之王）"></a>1. 条件积分钳位法（Clamping —— 工业界性价比之王）</h3><figure class="highlight c"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br><span class="line">20</span><br><span class="line">21</span><br><span class="line">22</span><br><span class="line">23</span><br><span class="line">24</span><br><span class="line">25</span><br><span class="line">26</span><br><span class="line">27</span><br><span class="line">28</span><br><span class="line">29</span><br></pre></td><td class="code"><pre><span class="line"><span class="keyword">typedef</span> <span class="class"><span class="keyword">struct</span> &#123;</span></span><br><span class="line">    <span class="type">float</span> kp;</span><br><span class="line">    <span class="type">float</span> ki;        <span class="comment">// 注意：已包含采样周期 Ts，即 ki = Ki_continuous * Ts</span></span><br><span class="line">    <span class="type">float</span> integral;</span><br><span class="line">    <span class="type">float</span> out_max;   <span class="comment">// 如占空比上限 0.85f</span></span><br><span class="line">    <span class="type">float</span> out_min;   <span class="comment">// 如占空比下限 0.0f</span></span><br><span class="line">&#125; PI_Clamp_t;</span><br><span class="line"></span><br><span class="line"><span class="comment">// 放置在 100kHz 定时器/ADC 触发中断中执行</span></span><br><span class="line"><span class="type">static</span> <span class="keyword">inline</span> <span class="type">float</span> <span class="title function_">PI_Run_Clamping</span><span class="params">(PI_Clamp_t *pi, <span class="type">float</span> ref, <span class="type">float</span> fb)</span></span><br><span class="line">&#123;</span><br><span class="line">    <span class="type">float</span> err = ref - fb;</span><br><span class="line"></span><br><span class="line">    <span class="comment">// 1. 先用“当前积分历史值”试算一个未更新积分的输出</span></span><br><span class="line">    <span class="type">float</span> u_temp = pi-&gt;kp * err + pi-&gt;integral;</span><br><span class="line"></span><br><span class="line">    <span class="comment">// 2. 条件积分核心：未饱和，或者虽然饱和但误差正在把它往回拉，才允许积分</span></span><br><span class="line">    <span class="keyword">if</span> (!((u_temp &gt;= pi-&gt;out_max &amp;&amp; err &gt; <span class="number">0.0f</span>) ||</span><br><span class="line">          (u_temp &lt;= pi-&gt;out_min &amp;&amp; err &lt; <span class="number">0.0f</span>))) &#123;</span><br><span class="line">        pi-&gt;integral += pi-&gt;ki * err;</span><br><span class="line">    &#125;</span><br><span class="line"></span><br><span class="line">    <span class="comment">// 3. 重新计算总输出并执行硬限幅</span></span><br><span class="line">    <span class="type">float</span> out = pi-&gt;kp * err + pi-&gt;integral;</span><br><span class="line">    <span class="keyword">if</span> (out &gt; pi-&gt;out_max)      out = pi-&gt;out_max;</span><br><span class="line">    <span class="keyword">else</span> <span class="keyword">if</span> (out &lt; pi-&gt;out_min) out = pi-&gt;out_min;</span><br><span class="line"></span><br><span class="line">    <span class="keyword">return</span> out;</span><br><span class="line">&#125;</span><br></pre></td></tr></table></figure>
+<blockquote>
+<p><strong>代码精华解析</strong>：很多人容易把判断条件写成“判断上一次输出是否饱和”，而这里用本次的 <code>u_temp</code> 配合 <code>err</code> 同号判断，能做到<strong>单周期即时拦截</strong>，彻底杜绝哪怕多累加一次的过冲。</p>
+</blockquote>
+<h3 id="2-反馈抑制法（Back-Calculation-——-退饱和更平滑）"><a href="#2-反馈抑制法（Back-Calculation-——-退饱和更平滑）" class="headerlink" title="2. 反馈抑制法（Back-Calculation —— 退饱和更平滑）"></a>2. 反馈抑制法（Back-Calculation —— 退饱和更平滑）</h3><figure class="highlight c"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br><span class="line">20</span><br><span class="line">21</span><br><span class="line">22</span><br><span class="line">23</span><br><span class="line">24</span><br><span class="line">25</span><br><span class="line">26</span><br><span class="line">27</span><br></pre></td><td class="code"><pre><span class="line"><span class="keyword">typedef</span> <span class="class"><span class="keyword">struct</span> &#123;</span></span><br><span class="line">    <span class="type">float</span> kp;</span><br><span class="line">    <span class="type">float</span> ki;</span><br><span class="line">    <span class="type">float</span> kc;        <span class="comment">// 抗饱和跟踪系数，经验起步值：kc ≈ 0.5 ~ 1.0 (或 ki / kp)</span></span><br><span class="line">    <span class="type">float</span> integral;</span><br><span class="line">    <span class="type">float</span> out_max;</span><br><span class="line">    <span class="type">float</span> out_min;</span><br><span class="line">&#125; PI_BackCalc_t;</span><br><span class="line"></span><br><span class="line"><span class="type">static</span> <span class="keyword">inline</span> <span class="type">float</span> <span class="title function_">PI_Run_BackCalc</span><span class="params">(PI_BackCalc_t *pi, <span class="type">float</span> ref, <span class="type">float</span> fb)</span></span><br><span class="line">&#123;</span><br><span class="line">    <span class="type">float</span> err = ref - fb;</span><br><span class="line"></span><br><span class="line">    <span class="comment">// 1. 计算限幅前的理论输出</span></span><br><span class="line">    <span class="type">float</span> u_raw = pi-&gt;kp * err + pi-&gt;integral;</span><br><span class="line"></span><br><span class="line">    <span class="comment">// 2. 执行器物理限幅</span></span><br><span class="line">    <span class="type">float</span> u_sat = u_raw;</span><br><span class="line">    <span class="keyword">if</span> (u_sat &gt; pi-&gt;out_max)      u_sat = pi-&gt;out_max;</span><br><span class="line">    <span class="keyword">else</span> <span class="keyword">if</span> (u_sat &lt; pi-&gt;out_min) u_sat = pi-&gt;out_min;</span><br><span class="line"></span><br><span class="line">    <span class="comment">// 3. 抗饱和核心：若未饱和，(u_sat - u_raw) == 0；</span></span><br><span class="line">    <span class="comment">//    若已饱和，差值为负/正，主动把多余的积分“拉”回来</span></span><br><span class="line">    pi-&gt;integral += pi-&gt;ki * err + pi-&gt;kc * (u_sat - u_raw);</span><br><span class="line"></span><br><span class="line">    <span class="keyword">return</span> u_sat;</span><br><span class="line">&#125;</span><br></pre></td></tr></table></figure>
+<blockquote>
+<p><strong>工程避坑提示</strong>：在 ISR 中使用 <code>float</code> 时，如果编译器开启了 <code>-ffast-math</code> 或使用了 DSP 的 <code>--float_support=fpu32</code>，<code>PI_Run_Clamping</code> 和 <code>PI_Run_BackCalc</code> 的执行时间通常在 <strong>几十个时钟周期（&lt; 1 µs）</strong> 以内，完全满足 100kHz~200kHz 数字电源的实时性要求。</p>
+</blockquote>
+<hr>
+<h2 id="五、-拓展：硬件拓扑双闭环中的抗饱和联动"><a href="#五、-拓展：硬件拓扑双闭环中的抗饱和联动" class="headerlink" title="五、 拓展：硬件拓扑双闭环中的抗饱和联动"></a>五、 拓展：硬件拓扑双闭环中的抗饱和联动</h2><p>在真实的光伏储能逆变器（PCS）或大功率双向 Buck-Boost 中，往往不是单一电压环，而是<strong>“电压外环 + 电流内环”串级双闭环</strong>：</p>
+<ul>
+<li>电压外环的输出，就是电流内环的给定值 $I_{ref}$。</li>
+<li><strong>关键工程细节</strong>：如果电池&#x2F;电感最大允许电流是 $30\text{A}$，那么电压外环的 <code>out_max</code> 就必须设成 <code>30.0f</code>！当发生负载短路或开机瞬间电压拉低时，电压外环一旦达到 $30\text{A}$ 上限，必须立刻触发抗积分饱和，否则电感电流虽然被内环限在了 $30\text{A}$，但电压外环退出饱和时依然会让母线电压产生致命过冲。</li>
+</ul>
+<hr>
+<h2 id="六、-权威参考资料与延伸学习"><a href="#六、-权威参考资料与延伸学习" class="headerlink" title="六、 权威参考资料与延伸学习"></a>六、 权威参考资料与延伸学习</h2><p>如果你想继续深挖底层理论或查看芯片原厂工程代码，推荐以下一手权威资料：</p>
+<ol>
+<li><strong>原厂官方工程与文档</strong>：<ul>
+<li>**Texas Instruments (TI)*<em>：</em>C2000 Digital Control Library (DCL) User’s Guide* — 重点查阅 <code>DCL_runPI_C1</code> 与 <code>DCL_runPI_C5</code> 的 <code>Umax/Umin</code> 钳位及反饱和重置源码。</li>
+<li>**STMicroelectronics (ST)**：官方应用笔记 <strong>AN5788</strong>（<em>STM32 digital power PID and IIR filters for SMPS control. Design and comparison on B-G474E-DPOW1 discovery kit</em>）及 <code>STM32CubeG4</code> 软件包中的 <code>HRTIM_Buck_Boost</code> 示例。</li>
+</ul>
+</li>
+<li><strong>权威学术论文（IEEE）</strong>：<ul>
+<li>J. Moreno-Valenzuela, <em>“A Class of Proportional-Integral With Anti-Windup Controllers for DC–DC Buck Power Converters With Saturating Input,”</em> <strong>IEEE Transactions on Circuits and Systems II: Express Briefs</strong>, vol. 67, no. 1, pp. 157–161, Jan. 2020.</li>
+<li>X. Weng et al., <em>“A Nonlinear Control Method for Bumpless Mode Transition in Noninverting Buck-Boost Converter,”</em> <strong>IEEE Transactions on Power Electronics</strong>, vol. 36, no. 2, pp. 2166–2178, Feb. 2021.</li>
+</ul>
+</li>
+<li><strong>经典视频与社区资料</strong>：<ul>
+<li><strong>MATLAB 官方频道 &#x2F; Brian Douglas</strong>：<em>Anti-windup for PID control | Understanding PID Control, Part 2</em>（用极佳的物理直觉讲清 Clamping 与 Back-calculation）。</li>
+<li><strong>B站电源实战教程</strong>：搜索关键词 <code>数字电源 PID 抗积分饱和</code> 或参考开源UP主（如 EDAdong 等）的四开关 Buck-Boost 闭环实战。</li>
+</ul>
+</li>
+</ol>
+<hr>
+<blockquote>
+<p><strong>下篇预告</strong>：搞定了单环的“不炸管”，下一篇我们将聚焦光储并网的核心算法——<strong>《单相锁相环 SOGI-PLL 原理与 C 语言离散化：为什么电网畸变时过零检测会彻底失效？》</strong></p>
+</blockquote>
+</article><div class="post-copyright"><div class="post-copyright__author"><span class="post-copyright-meta"><i class="fas fa-circle-user fa-fw"></i>文章作者: </span><span class="post-copyright-info"><a href="https://ljj897.github.io">林俊杰</a></span></div><div class="post-copyright__type"><span class="post-copyright-meta"><i class="fas fa-square-arrow-up-right fa-fw"></i>文章链接: </span><span class="post-copyright-info"><a href="https://ljj897.github.io/2026/11/29/digital-power-anti-windup-pid/">https://ljj897.github.io/2026/11/29/digital-power-anti-windup-pid/</a></span></div><div class="post-copyright__notice"><span class="post-copyright-meta"><i class="fas fa-circle-exclamation fa-fw"></i>版权声明: </span><span class="post-copyright-info">本博客所有文章除特别声明外，均采用 <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/" target="_blank">CC BY-NC-SA 4.0</a> 许可协议。转载请注明来自 <a href="https://ljj897.github.io" target="_blank">陀飞轮@BLOG</a>！</span></div></div><div class="tag_share"><div class="post-meta__tag-list"><a class="post-meta__tags" href="/tags/%E6%95%B0%E5%AD%97%E7%94%B5%E6%BA%90/">数字电源</a><a class="post-meta__tags" href="/tags/PID%E6%8E%A7%E5%88%B6/">PID控制</a><a class="post-meta__tags" href="/tags/%E6%8A%97%E7%A7%AF%E5%88%86%E9%A5%B1%E5%92%8C/">抗积分饱和</a><a class="post-meta__tags" href="/tags/STM32G4/">STM32G4</a><a class="post-meta__tags" href="/tags/C2000/">C2000</a></div><div class="post_share"><div class="social-share" data-image="/2026/11/29/digital-power-anti-windup-pid/fig2_antiwindup_sim.png" data-sites="facebook,twitter,wechat,weibo,qq"></div><link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/butterfly-extsrc@1.1.3/sharejs/dist/css/share.min.css" media="print" onload="this.media='all'"><script src="https://cdn.jsdelivr.net/npm/butterfly-extsrc@1.1.3/sharejs/dist/js/social-share.min.js" defer></script></div></div><nav class="pagination-post" id="pagination"><div class="next-post pull-full"><a href="/2026/11/29/ai-platforms-top5-2026-11-29/" title="2026年11月全网 26 大 AI 与技术平台 Top 5 热点全景盘点（附深度点评）"><div class="cover" style="background: var(--default-bg-color)"></div><div class="pagination-info"><div class="label">下一篇</div><div class="next_info">2026年11月全网 26 大 AI 与技术平台 Top 5 热点全景盘点（附深度点评）</div></div></a></div></nav></div><div class="aside-content" id="aside-content"><div class="card-widget card-info"><div class="is-center"><div class="avatar-img"><img src= "/img/loading.gif" data-lazy-src="/img/me.png" onerror="this.onerror=null;this.src='/img/friend_404.gif'" alt="avatar"/></div><div class="author-info__name">林俊杰</div><div class="author-info__description">carpe diem</div></div><div class="card-info-data site-data is-center"><a href="/archives/"><div class="headline">文章</div><div class="length-num">9</div></a><a href="/tags/"><div class="headline">标签</div><div class="length-num">13</div></a><a href="/categories/"><div class="headline">分类</div><div class="length-num">5</div></a></div><a id="card-info-btn" target="_blank" rel="noopener" href="https://github.com/ljj897"><i class="fab fa-github"></i><span>Follow Me</span></a><div class="card-info-social-icons is-center"><a class="social-icon" href="https://github.com/" target="_blank" title="Github"><i class="fab fa-github"></i></a><a class="social-icon" href="https://blog.csdn.net/" target="_blank" title="CSDN"><i class="fa fa-book-open"></i></a><a class="social-icon" href="mailto:1543388061@qq.com" target="_blank" title="Email"><i class="fas fa-envelope-open-text"></i></a></div></div><div class="card-widget card-announcement"><div class="item-headline"><i class="fas fa-bullhorn fa-shake"></i><span>公告</span></div><div class="announcement_content">This is my Blog</div></div><div class="sticky_layout"><div class="card-widget" id="card-toc"><div class="item-headline"><i class="fas fa-stream"></i><span>目录</span><span class="toc-percentage"></span></div><div class="toc-content"><ol class="toc"><li class="toc-item toc-level-2"><a class="toc-link" href="#%E4%B8%80%E3%80%81-%E4%B8%BA%E4%BB%80%E4%B9%88%E7%9B%B4%E6%8E%A5%E5%A5%97-PID-%E4%BC%9A%E5%9C%A8%E6%95%B0%E5%AD%97%E7%94%B5%E6%BA%90%E9%87%8C%E2%80%9C%E8%BF%87%E5%86%B2%E7%82%B8%E7%AE%A1%E2%80%9D%EF%BC%9F"><span class="toc-number">1.</span> <span class="toc-text">一、 为什么直接套 PID 会在数字电源里“过冲炸管”？</span></a></li><li class="toc-item toc-level-2"><a class="toc-link" href="#%E4%BA%8C%E3%80%81-%E7%AE%97%E6%B3%95%E5%BA%95%E5%BA%A7%E5%AF%B9%E6%AF%94%EF%BC%9A%E4%BD%8D%E7%BD%AE%E5%BC%8F-PI-vs-%E5%A2%9E%E9%87%8F%E5%BC%8F-PI"><span class="toc-number">2.</span> <span class="toc-text">二、 算法底座对比：位置式 PI vs 增量式 PI</span></a></li><li class="toc-item toc-level-2"><a class="toc-link" href="#%E4%B8%89%E3%80%81-%E5%9B%9B%E7%A7%8D%E6%8A%97%E7%A7%AF%E5%88%86%E9%A5%B1%E5%92%8C%E7%AD%96%E7%95%A5%E6%AD%A3%E9%9D%A2%E5%AF%B9%E6%AF%94%E4%B8%8E%E4%BB%BF%E7%9C%9F%E5%AE%9E%E6%B5%8B"><span class="toc-number">3.</span> <span class="toc-text">三、 四种抗积分饱和策略正面对比与仿真实测</span></a><ol class="toc-child"><li class="toc-item toc-level-3"><a class="toc-link" href="#1-%E6%97%A0%E6%8A%97%E9%A5%B1%E5%92%8C%EF%BC%88%E5%8F%8D%E9%9D%A2%E6%95%99%E6%9D%90%EF%BC%89"><span class="toc-number">3.1.</span> <span class="toc-text">1. 无抗饱和（反面教材）</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#2-%E5%8D%95%E7%BA%AF%E7%A7%AF%E5%88%86%E9%99%90%E5%B9%85%EF%BC%88Integrator-Clamping%EF%BC%89"><span class="toc-number">3.2.</span> <span class="toc-text">2. 单纯积分限幅（Integrator Clamping）</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#3-%E6%9D%A1%E4%BB%B6%E7%A7%AF%E5%88%86-%E9%92%B3%E4%BD%8D%E6%B3%95%EF%BC%88Clamping%EF%BC%8CTI-C2000-DCL-runPI-C1-%E6%A0%B8%E5%BF%83%E9%80%BB%E8%BE%91%EF%BC%89"><span class="toc-number">3.3.</span> <span class="toc-text">3. 条件积分 &#x2F; 钳位法（Clamping，TI C2000 DCL_runPI_C1 核心逻辑）</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#4-%E5%8F%8D%E9%A6%88%E6%8A%91%E5%88%B6%E6%B3%95%EF%BC%88Back-Calculation%EF%BC%8CST-AN5788-%E4%B8%8E%E6%8E%A7%E5%88%B6%E7%90%86%E8%AE%BA%E7%BB%8F%E5%85%B8%EF%BC%89"><span class="toc-number">3.4.</span> <span class="toc-text">4. 反馈抑制法（Back-Calculation，ST AN5788 与控制理论经典）</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#%E5%B7%A5%E7%A8%8B%E5%B8%88%E9%80%89%E5%9E%8B%E9%80%9F%E6%9F%A5%E8%A1%A8"><span class="toc-number">3.5.</span> <span class="toc-text">工程师选型速查表</span></a></li></ol></li><li class="toc-item toc-level-2"><a class="toc-link" href="#%E5%9B%9B%E3%80%81-%E6%A0%B8%E5%BF%83%E7%B2%BE%E5%8D%8E-C-%E8%AF%AD%E8%A8%80%E5%AE%9E%E7%8E%B0%EF%BC%88%E5%8F%AF%E7%9B%B4%E6%8E%A5%E7%94%A8%E4%BA%8E-STM32G4-C2000-%E4%B8%AD%E6%96%AD%EF%BC%89"><span class="toc-number">4.</span> <span class="toc-text">四、 核心精华 C 语言实现（可直接用于 STM32G4 &#x2F; C2000 中断）</span></a><ol class="toc-child"><li class="toc-item toc-level-3"><a class="toc-link" href="#1-%E6%9D%A1%E4%BB%B6%E7%A7%AF%E5%88%86%E9%92%B3%E4%BD%8D%E6%B3%95%EF%BC%88Clamping-%E2%80%94%E2%80%94-%E5%B7%A5%E4%B8%9A%E7%95%8C%E6%80%A7%E4%BB%B7%E6%AF%94%E4%B9%8B%E7%8E%8B%EF%BC%89"><span class="toc-number">4.1.</span> <span class="toc-text">1. 条件积分钳位法（Clamping —— 工业界性价比之王）</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#2-%E5%8F%8D%E9%A6%88%E6%8A%91%E5%88%B6%E6%B3%95%EF%BC%88Back-Calculation-%E2%80%94%E2%80%94-%E9%80%80%E9%A5%B1%E5%92%8C%E6%9B%B4%E5%B9%B3%E6%BB%91%EF%BC%89"><span class="toc-number">4.2.</span> <span class="toc-text">2. 反馈抑制法（Back-Calculation —— 退饱和更平滑）</span></a></li></ol></li><li class="toc-item toc-level-2"><a class="toc-link" href="#%E4%BA%94%E3%80%81-%E6%8B%93%E5%B1%95%EF%BC%9A%E7%A1%AC%E4%BB%B6%E6%8B%93%E6%89%91%E5%8F%8C%E9%97%AD%E7%8E%AF%E4%B8%AD%E7%9A%84%E6%8A%97%E9%A5%B1%E5%92%8C%E8%81%94%E5%8A%A8"><span class="toc-number">5.</span> <span class="toc-text">五、 拓展：硬件拓扑双闭环中的抗饱和联动</span></a></li><li class="toc-item toc-level-2"><a class="toc-link" href="#%E5%85%AD%E3%80%81-%E6%9D%83%E5%A8%81%E5%8F%82%E8%80%83%E8%B5%84%E6%96%99%E4%B8%8E%E5%BB%B6%E4%BC%B8%E5%AD%A6%E4%B9%A0"><span class="toc-number">6.</span> <span class="toc-text">六、 权威参考资料与延伸学习</span></a></li></ol></div></div><div class="card-widget card-recent-post"><div class="item-headline"><i class="fas fa-history"></i><span>最新文章</span></div><div class="aside-list"><div class="aside-list-item"><a class="thumbnail" href="/2026/11/29/digital-power-anti-windup-pid/" title="数字电源控制基石：抗积分饱和 PID 与位置/增量式算法深度对比（附 C 语言精华实现）"><img src= "/img/loading.gif" data-lazy-src="/2026/11/29/digital-power-anti-windup-pid/fig2_antiwindup_sim.png" onerror="this.onerror=null;this.src='/img/404.jpg'" alt="数字电源控制基石：抗积分饱和 PID 与位置/增量式算法深度对比（附 C 语言精华实现）"/></a><div class="content"><a class="title" href="/2026/11/29/digital-power-anti-windup-pid/" title="数字电源控制基石：抗积分饱和 PID 与位置/增量式算法深度对比（附 C 语言精华实现）">数字电源控制基石：抗积分饱和 PID 与位置/增量式算法深度对比（附 C 语言精华实现）</a><time datetime="2026-11-29T08:55:00.000Z" title="发表于 2026-11-29 16:55:00">2026-11-29</time></div></div><div class="aside-list-item no-cover"><div class="content"><a class="title" href="/2026/11/29/ai-platforms-top5-2026-11-29/" title="2026年11月全网 26 大 AI 与技术平台 Top 5 热点全景盘点（附深度点评）">2026年11月全网 26 大 AI 与技术平台 Top 5 热点全景盘点（附深度点评）</a><time datetime="2026-11-29T08:32:00.000Z" title="发表于 2026-11-29 16:32:00">2026-11-29</time></div></div><div class="aside-list-item no-cover"><div class="content"><a class="title" href="/2026/11/27/ai-hot-2026-11-27/" title="2026-11-27 今日 AI 热点汇总">2026-11-27 今日 AI 热点汇总</a><time datetime="2026-11-27T14:57:00.000Z" title="发表于 2026-11-27 22:57:00">2026-11-27</time></div></div><div class="aside-list-item no-cover"><div class="content"><a class="title" href="/2024/07/25/markdown1/" title="Markdown 高级语法">Markdown 高级语法</a><time datetime="2024-07-25T07:16:28.000Z" title="发表于 2024-07-25 15:16:28">2024-07-25</time></div></div><div class="aside-list-item"><a class="thumbnail" href="/2024/07/24/markdown/" title="Markdown 基础语法"><img src= "/img/loading.gif" data-lazy-src="/2024/07/24/markdown/top.png" onerror="this.onerror=null;this.src='/img/404.jpg'" alt="Markdown 基础语法"/></a><div class="content"><a class="title" href="/2024/07/24/markdown/" title="Markdown 基础语法">Markdown 基础语法</a><time datetime="2024-07-24T14:54:24.000Z" title="发表于 2024-07-24 22:54:24">2024-07-24</time></div></div></div></div></div></div></main><footer id="footer" style="background-image: url('/img/bg.jpg')"><div id="footer-wrap"><div class="copyright">&copy;2020 - 2026 By 林俊杰</div><div class="footer_custom_text"><p><a style="margin-inline:5px" target="_blank" href="https://hexo.io/"><img src= "/img/loading.gif" data-lazy-src="https://img.shields.io/badge/Frame-Hexo-blue?style=flat&logo=hexo" title="博客框架为 Hexo" alt="HEXO"></a><a style="margin-inline:5px" target="_blank" href="https://butterfly.js.org/"><img src= "/img/loading.gif" data-lazy-src="https://img.shields.io/badge/Theme-Butterfly-6513df?style=flat&logo=bitdefender" title="主题采用 Butterfly" alt="Butterfly"></a><a style="margin-inline:5px" target="_blank" href="https://www.jsdelivr.com/"><img src= "/img/loading.gif" data-lazy-src="https://img.shields.io/badge/CDN-jsDelivr-orange?style=flat&logo=jsDelivr" title="本站使用 Jsdelivr 为静态资源提供CDN加速" alt="Jsdelivr"></a><a style="margin-inline:5px" target="_blank" href="https://github.com/"><img src= "/img/loading.gif" data-lazy-src="https://img.shields.io/badge/Source-Github-d021d6?style=flat&logo=GitHub" title="本站项目由 GitHub 托管" alt="GitHub"></a><a style="margin-inline:5px" target="_blank" href="http://creativecommons.org/licenses/by-nc-sa/4.0/"><img src= "/img/loading.gif" data-lazy-src="https://img.shields.io/badge/Copyright-BY--NC--SA%204.0-d42328?style=flat&logo=Claris" alt="img" title="本站采用知识共享署名-非商业性使用-相同方式共享4.0国际许可协议进行许可"></a></p></div></div></footer></div><div id="rightside"><div id="rightside-config-hide"><button id="readmode" type="button" title="阅读模式"><i class="fas fa-book-open"></i></button><button id="darkmode" type="button" title="浅色和深色模式转换"><i class="fas fa-adjust"></i></button><button id="hide-aside-btn" type="button" title="单栏和双栏切换"><i class="fas fa-arrows-alt-h"></i></button></div><div id="rightside-config-show"><button id="rightside-config" type="button" title="设置"><i class="fas fa-cog fa-spin"></i></button><button class="close" id="mobile-toc-button" type="button" title="目录"><i class="fas fa-list-ul"></i></button><button id="go-up" type="button" title="回到顶部"><span class="scroll-percent"></span><i class="fas fa-arrow-up"></i></button></div></div><div><script src="/js/utils.js?v=4.13.0"></script><script src="/js/main.js?v=4.13.0"></script><script src="https://cdn.jsdelivr.net/npm/@fancyapps/ui@5.0.33/dist/fancybox/fancybox.umd.min.js"></script><script src="https://cdn.jsdelivr.net/npm/vanilla-lazyload@17.8.8/dist/lazyload.iife.min.js"></script><div class="js-pjax"></div><div class="aplayer no-destroy" data-id="10051718332" data-server="netease" data-type="playlist" data-order="list" data-fixed="true" data-preload="auto" data-autoplay="false" data-mutex="true"></div><script id="canvas_nest" defer="defer" color="0,0,255" opacity="0.7" zIndex="-1" count="99" mobile="false" src="https://cdn.jsdelivr.net/npm/butterfly-extsrc@1.1.3/dist/canvas-nest.min.js"></script><script src="https://cdn.jsdelivr.net/npm/butterfly-extsrc@1.1.3/dist/activate-power-mode.min.js"></script><script>POWERMODE.colorful = true;
+POWERMODE.shake = true;
+POWERMODE.mobile = true;
+document.body.addEventListener('input', POWERMODE);
+</script><link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/aplayer@1.10.1/dist/APlayer.min.css" media="print" onload="this.media='all'"><script src="https://cdn.jsdelivr.net/npm/aplayer@1.10.1/dist/APlayer.min.js"></script><script src="https://cdn.jsdelivr.net/npm/butterfly-extsrc@1.1.3/metingjs/dist/Meting.min.js"></script><script async data-pjax src="//busuanzi.ibruce.info/busuanzi/2.3/busuanzi.pure.mini.js"></script><div id="local-search"><div class="search-dialog"><nav class="search-nav"><span class="search-dialog-title">搜索</span><span id="loading-status"></span><button class="search-close-button"><i class="fas fa-times"></i></button></nav><div class="is-center" id="loading-database"><i class="fas fa-spinner fa-pulse"></i><span>  数据库加载中</span></div><div class="search-wrap"><div id="local-search-input"><div class="local-search-box"><input class="local-search-box--input" placeholder="搜索文章" type="text"/></div></div><hr/><div id="local-search-results"></div><div id="local-search-stats-wrap"></div></div></div><div id="search-mask"></div><script src="/js/search/local-search.js?v=4.13.0"></script></div></div></body></html>
