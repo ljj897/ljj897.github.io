@@ -1,0 +1,379 @@
+<!DOCTYPE html><html lang="zh-CN" data-theme="light"><head><meta charset="UTF-8"><meta http-equiv="X-UA-Compatible" content="IE=edge"><meta name="viewport" content="width=device-width, initial-scale=1.0,viewport-fit=cover"><title>开关电源经典拓扑全图鉴：Buck、Boost、反激、半桥、全桥/DAB 原理图解、波形仿真与选型指南 | 陀飞轮@BLOG</title><meta name="author" content="林俊杰"><meta name="copyright" content="林俊杰"><meta name="format-detection" content="telephone=no"><meta name="theme-color" content="#ffffff"><meta name="description" content="写在前面：在上一期中我们聊了光储逆变器（DC-AC）的桥臂拓扑。而在实际的数字电源、车载充电机（OBC）和储能 PCS 中，DC-DC 变换器才是能量转换的“主力军”——从几瓦的板级供电 Buck&#x2F;Boost，到百瓦级的反激（Flyback），再到数千瓦乃至几十千瓦的半桥（Half-Bridge）、全桥（Full-Bridge）与双向双有源桥（DAB）。 很多软件工程师写控制代码时，经">
+<meta property="og:type" content="article">
+<meta property="og:title" content="开关电源经典拓扑全图鉴：Buck、Boost、反激、半桥、全桥&#x2F;DAB 原理图解、波形仿真与选型指南">
+<meta property="og:url" content="https://ljj897.github.io/2026/12/02/power-topologies-complete-guide/index.html">
+<meta property="og:site_name" content="陀飞轮@BLOG">
+<meta property="og:description" content="写在前面：在上一期中我们聊了光储逆变器（DC-AC）的桥臂拓扑。而在实际的数字电源、车载充电机（OBC）和储能 PCS 中，DC-DC 变换器才是能量转换的“主力军”——从几瓦的板级供电 Buck&#x2F;Boost，到百瓦级的反激（Flyback），再到数千瓦乃至几十千瓦的半桥（Half-Bridge）、全桥（Full-Bridge）与双向双有源桥（DAB）。 很多软件工程师写控制代码时，经">
+<meta property="og:locale" content="zh_CN">
+<meta property="og:image" content="https://ljj897.github.io/2026/12/02/power-topologies-complete-guide/fig6_topology_selection_map.png">
+<meta property="article:published_time" content="2026-12-02T15:32:00.000Z">
+<meta property="article:modified_time" content="2026-12-02T15:29:45.324Z">
+<meta property="article:author" content="林俊杰">
+<meta property="article:tag" content="电源拓扑">
+<meta property="article:tag" content="Buck">
+<meta property="article:tag" content="Boost">
+<meta property="article:tag" content="反激">
+<meta property="article:tag" content="半桥全桥">
+<meta property="article:tag" content="DAB">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:image" content="https://ljj897.github.io/2026/12/02/power-topologies-complete-guide/fig6_topology_selection_map.png"><link rel="shortcut icon" href="/images/favicon.ico"><link rel="canonical" href="https://ljj897.github.io/2026/12/02/power-topologies-complete-guide/index.html"><link rel="preconnect" href="//cdn.jsdelivr.net"/><link rel="preconnect" href="//busuanzi.ibruce.info"/><link rel="stylesheet" href="/css/index.css?v=4.13.0"><link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free@6.5.1/css/all.min.css"><link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fancyapps/ui@5.0.33/dist/fancybox/fancybox.min.css" media="print" onload="this.media='all'"><script>const GLOBAL_CONFIG = {
+  root: '/',
+  algolia: undefined,
+  localSearch: {"path":"/search.xml","preload":false,"top_n_per_article":1,"unescape":false,"languages":{"hits_empty":"找不到您查询的内容：${query}","hits_stats":"共找到 ${hits} 篇文章"}},
+  translate: undefined,
+  noticeOutdate: undefined,
+  highlight: {"plugin":"highlight.js","highlightCopy":true,"highlightLang":true,"highlightHeightLimit":false},
+  copy: {
+    success: '复制成功',
+    error: '复制错误',
+    noSupport: '浏览器不支持'
+  },
+  relativeDate: {
+    homepage: false,
+    post: false
+  },
+  runtime: '',
+  dateSuffix: {
+    just: '刚刚',
+    min: '分钟前',
+    hour: '小时前',
+    day: '天前',
+    month: '个月前'
+  },
+  copyright: undefined,
+  lightbox: 'fancybox',
+  Snackbar: undefined,
+  infinitegrid: {
+    js: 'https://cdn.jsdelivr.net/npm/@egjs/infinitegrid@4.11.1/dist/infinitegrid.min.js',
+    buttonText: '加载更多'
+  },
+  isPhotoFigcaption: false,
+  islazyload: false,
+  isAnchor: false,
+  percent: {
+    toc: true,
+    rightside: false,
+  },
+  autoDarkmode: false
+}</script><script id="config-diff">var GLOBAL_CONFIG_SITE = {
+  title: '开关电源经典拓扑全图鉴：Buck、Boost、反激、半桥、全桥/DAB 原理图解、波形仿真与选型指南',
+  isPost: true,
+  isHome: false,
+  isHighlightShrink: false,
+  isToc: true,
+  postUpdate: '2026-12-02 23:29:45'
+}</script><script>(win=>{
+      win.saveToLocal = {
+        set: (key, value, ttl) => {
+          if (ttl === 0) return
+          const now = Date.now()
+          const expiry = now + ttl * 86400000
+          const item = {
+            value,
+            expiry
+          }
+          localStorage.setItem(key, JSON.stringify(item))
+        },
+      
+        get: key => {
+          const itemStr = localStorage.getItem(key)
+      
+          if (!itemStr) {
+            return undefined
+          }
+          const item = JSON.parse(itemStr)
+          const now = Date.now()
+      
+          if (now > item.expiry) {
+            localStorage.removeItem(key)
+            return undefined
+          }
+          return item.value
+        }
+      }
+    
+      win.getScript = (url, attr = {}) => new Promise((resolve, reject) => {
+        const script = document.createElement('script')
+        script.src = url
+        script.async = true
+        script.onerror = reject
+        script.onload = script.onreadystatechange = function() {
+          const loadState = this.readyState
+          if (loadState && loadState !== 'loaded' && loadState !== 'complete') return
+          script.onload = script.onreadystatechange = null
+          resolve()
+        }
+
+        Object.keys(attr).forEach(key => {
+          script.setAttribute(key, attr[key])
+        })
+
+        document.head.appendChild(script)
+      })
+    
+      win.getCSS = (url, id = false) => new Promise((resolve, reject) => {
+        const link = document.createElement('link')
+        link.rel = 'stylesheet'
+        link.href = url
+        if (id) link.id = id
+        link.onerror = reject
+        link.onload = link.onreadystatechange = function() {
+          const loadState = this.readyState
+          if (loadState && loadState !== 'loaded' && loadState !== 'complete') return
+          link.onload = link.onreadystatechange = null
+          resolve()
+        }
+        document.head.appendChild(link)
+      })
+    
+      win.activateDarkMode = () => {
+        document.documentElement.setAttribute('data-theme', 'dark')
+        if (document.querySelector('meta[name="theme-color"]') !== null) {
+          document.querySelector('meta[name="theme-color"]').setAttribute('content', '#0d0d0d')
+        }
+      }
+      win.activateLightMode = () => {
+        document.documentElement.setAttribute('data-theme', 'light')
+        if (document.querySelector('meta[name="theme-color"]') !== null) {
+          document.querySelector('meta[name="theme-color"]').setAttribute('content', '#ffffff')
+        }
+      }
+      const t = saveToLocal.get('theme')
+    
+        if (t === 'dark') activateDarkMode()
+        else if (t === 'light') activateLightMode()
+      
+      const asideStatus = saveToLocal.get('aside-status')
+      if (asideStatus !== undefined) {
+        if (asideStatus === 'hide') {
+          document.documentElement.classList.add('hide-aside')
+        } else {
+          document.documentElement.classList.remove('hide-aside')
+        }
+      }
+    
+      const detectApple = () => {
+        if(/iPad|iPhone|iPod|Macintosh/.test(navigator.userAgent)){
+          document.documentElement.classList.add('apple')
+        }
+      }
+      detectApple()
+    })(window)</script><link rel="stylesheet" href="/css/mystyle.css"><meta name="generator" content="Hexo 7.3.0"></head><body><div id="sidebar"><div id="menu-mask"></div><div id="sidebar-menus"><div class="avatar-img is-center"><img src="/img/me.png" onerror="onerror=null;src='/img/friend_404.gif'" alt="avatar"/></div><div class="sidebar-site-data site-data is-center"><a href="/archives/"><div class="headline">文章</div><div class="length-num">12</div></a><a href="/tags/"><div class="headline">标签</div><div class="length-num">27</div></a><a href="/categories/"><div class="headline">分类</div><div class="length-num">5</div></a></div><hr class="custom-hr"/><div class="menus_items"><div class="menus_item"><a class="site-page" href="/"><i class="fa-fw fas fa-home"></i><span> 主页</span></a></div><div class="menus_item"><a class="site-page group" href="javascript:void(0);"><span> 博文</span><i class="fas fa-chevron-down"></i></a><ul class="menus_item_child"><li><a class="site-page child" href="/categories/"><i class="fa-fw fa fa-archive"></i><span> 分类</span></a></li><li><a class="site-page child" href="/tags/"><i class="fa-fw fa fa-tags"></i><span> 标签</span></a></li><li><a class="site-page child" href="/archives/"><i class="fa-fw fa fa-folder-open"></i><span> 归档</span></a></li></ul></div><div class="menus_item"><a class="site-page group" href="javascript:void(0);"><span> 生活</span><i class="fas fa-chevron-down"></i></a><ul class="menus_item_child"><li><a class="site-page child" href="/shuoshuo/"><i class="fa-fw fa fa-comments-o"></i><span> 分享</span></a></li><li><a class="site-page child" href="/photos/"><i class="fa-fw fa fa-camera-retro"></i><span> 相册</span></a></li></ul></div><div class="menus_item"><a class="site-page" href="/links/"><i class="fa-fw fa fa-link"></i><span> 友链</span></a></div><div class="menus_item"><a class="site-page" href="/comment/"><i class="fa-fw fa fa-paper-plane"></i><span> 留言板</span></a></div><div class="menus_item"><a class="site-page" href="/about/"><i class="fa-fw fas fa-heart"></i><span> 关于笔者</span></a></div></div></div></div><div class="post" id="body-wrap"><header class="post-bg" id="page-header" style="background-image: url('/2026/12/02/power-topologies-complete-guide/fig6_topology_selection_map.png')"><nav id="nav"><span id="blog-info"><a href="/" title="陀飞轮@BLOG"><img class="site-icon" src="/img/logo.png"/><span class="site-name">陀飞轮@BLOG</span></a></span><div id="menus"><div id="search-button"><a class="site-page social-icon search" href="javascript:void(0);"><i class="fas fa-search fa-fw"></i><span> 搜索</span></a></div><div class="menus_items"><div class="menus_item"><a class="site-page" href="/"><i class="fa-fw fas fa-home"></i><span> 主页</span></a></div><div class="menus_item"><a class="site-page group" href="javascript:void(0);"><span> 博文</span><i class="fas fa-chevron-down"></i></a><ul class="menus_item_child"><li><a class="site-page child" href="/categories/"><i class="fa-fw fa fa-archive"></i><span> 分类</span></a></li><li><a class="site-page child" href="/tags/"><i class="fa-fw fa fa-tags"></i><span> 标签</span></a></li><li><a class="site-page child" href="/archives/"><i class="fa-fw fa fa-folder-open"></i><span> 归档</span></a></li></ul></div><div class="menus_item"><a class="site-page group" href="javascript:void(0);"><span> 生活</span><i class="fas fa-chevron-down"></i></a><ul class="menus_item_child"><li><a class="site-page child" href="/shuoshuo/"><i class="fa-fw fa fa-comments-o"></i><span> 分享</span></a></li><li><a class="site-page child" href="/photos/"><i class="fa-fw fa fa-camera-retro"></i><span> 相册</span></a></li></ul></div><div class="menus_item"><a class="site-page" href="/links/"><i class="fa-fw fa fa-link"></i><span> 友链</span></a></div><div class="menus_item"><a class="site-page" href="/comment/"><i class="fa-fw fa fa-paper-plane"></i><span> 留言板</span></a></div><div class="menus_item"><a class="site-page" href="/about/"><i class="fa-fw fas fa-heart"></i><span> 关于笔者</span></a></div></div><div id="toggle-menu"><a class="site-page" href="javascript:void(0);"><i class="fas fa-bars fa-fw"></i></a></div></div></nav><div id="post-info"><h1 class="post-title">开关电源经典拓扑全图鉴：Buck、Boost、反激、半桥、全桥/DAB 原理图解、波形仿真与选型指南</h1><div id="post-meta"><div class="meta-firstline"><span class="post-meta-date"><i class="far fa-calendar-alt fa-fw post-meta-icon"></i><span class="post-meta-label">发表于</span><time class="post-meta-date-created" datetime="2026-12-02T15:32:00.000Z" title="发表于 2026-12-02 23:32:00">2026-12-02</time><span class="post-meta-separator">|</span><i class="fas fa-history fa-fw post-meta-icon"></i><span class="post-meta-label">更新于</span><time class="post-meta-date-updated" datetime="2026-12-02T15:29:45.324Z" title="更新于 2026-12-02 23:29:45">2026-12-02</time></span><span class="post-meta-categories"><span class="post-meta-separator">|</span><i class="fas fa-inbox fa-fw post-meta-icon"></i><a class="post-meta-categories" href="/categories/%E6%95%B0%E5%AD%97%E7%94%B5%E6%BA%90%E4%B8%8E%E5%82%A8%E8%83%BD/">数字电源与储能</a></span></div><div class="meta-secondline"><span class="post-meta-separator">|</span><span class="post-meta-pv-cv" id="" data-flag-title="开关电源经典拓扑全图鉴：Buck、Boost、反激、半桥、全桥/DAB 原理图解、波形仿真与选型指南"><i class="far fa-eye fa-fw post-meta-icon"></i><span class="post-meta-label">阅读量:</span><span id="busuanzi_value_page_pv"><i class="fa-solid fa-spinner fa-spin"></i></span></span></div></div></div></header><main class="layout" id="content-inner"><div id="post"><article class="post-content" id="article-container"><blockquote>
+<p><strong>写在前面</strong>：在上一期中我们聊了光储逆变器（DC-AC）的桥臂拓扑。而在实际的数字电源、车载充电机（OBC）和储能 PCS 中，DC-DC 变换器才是能量转换的“主力军”——从几瓦的板级供电 <strong>Buck&#x2F;Boost</strong>，到百瓦级的<strong>反激（Flyback）</strong>，再到数千瓦乃至几十千瓦的<strong>半桥（Half-Bridge）、全桥（Full-Bridge）与双向双有源桥（DAB）</strong>。</p>
+<p>很多软件工程师写控制代码时，经常对着原理图里的电阻 $R$、电容 $C$、电感 $L$、MOSFET 和变压器发懵：“反激变压器为什么要画两个相反的黑点？为什么半桥要串两个分压电容？同样是隔离，什么时候选反激，什么时候必须上全桥？”</p>
+<p>今天这一期，我们用专业级 <strong>电路原理图（含真实元器件符号）+ Python 开关级仿真波形 + 权威 TI&#x2F;IEEE 文献</strong>，把五大经典拓扑一次讲透！</p>
+</blockquote>
+<hr>
+<h2 id="一、-非隔离基础拓扑：Buck（降压）与-Boost（升压）"><a href="#一、-非隔离基础拓扑：Buck（降压）与-Boost（升压）" class="headerlink" title="一、 非隔离基础拓扑：Buck（降压）与 Boost（升压）"></a>一、 非隔离基础拓扑：Buck（降压）与 Boost（升压）</h2><h3 id="1-Buck-降压变换器（Step-Down）"><a href="#1-Buck-降压变换器（Step-Down）" class="headerlink" title="1. Buck 降压变换器（Step-Down）"></a>1. Buck 降压变换器（Step-Down）</h3><p><img src="/2026/12/02/power-topologies-complete-guide/fig1_buck_circuit_wave.png" alt="Buck降压变换器原理图与开关级波形仿真"><br><em>图 1：Buck 降压变换器完整原理图（左）与 CCM 模式开关节点电压&#x2F;电感电流仿真波形（右）</em></p>
+<ul>
+<li><strong>核心元器件作用</strong>：<ul>
+<li><strong>$Q_1$（主开关管）</strong>：受 PWM 驱动周期性导通与关断，将直流 $V_{in}$ 斩波成高频方波 $V_{sw}$。</li>
+<li><strong>$D_1$（续流二极管，同步整流时换为下管 $Q_2$）</strong>：在 $Q_1$ 关断瞬间，为电感电流提供续流回路，防止电感反电动势击穿 $Q_1$。</li>
+<li>**$L$ 与 $C_{out}$**：构成二阶低通滤波器，把方波 $V_{sw}$ 平滑为稳定的直流输出 $V_{out}$。</li>
+</ul>
+</li>
+<li><strong>工作原理（基于电感伏秒平衡）</strong>：<ul>
+<li>$Q_1$ 导通时间 $D T_s$：电感两端电压 $V_L &#x3D; V_{in} - V_{out}$，电感电流线性上升储能。</li>
+<li>$Q_1$ 关断时间 $(1-D)T_s$：$D_1$ 导通续流，电感两端电压 $V_L &#x3D; -V_{out}$，电感向负载释放能量。</li>
+<li>稳态下电感一个周期净磁通变化量为零：$(V_{in} - V_{out}) D &#x3D; V_{out}(1-D) \implies$ **$V_{out} &#x3D; D \cdot V_{in}$**（参考 TI 应用报告 <code>SLVA477B</code>）。</li>
+</ul>
+</li>
+<li><strong>优缺点</strong>：<ul>
+<li><strong>优点</strong>：结构最简、效率高（同步 Buck 可达 95%+）、<strong>输出端串联电感，输出电流连续平滑，输出纹波极小</strong>。</li>
+<li><strong>缺点</strong>：只能降压；<strong>输入端串联开关管 $Q_1$，导致输入电流是断续高频脉冲（如图 1 右下黄色虚线），输入 EMI 较大</strong>，需加足量输入滤波电容。</li>
+</ul>
+</li>
+</ul>
+<hr>
+<h3 id="2-Boost-升压变换器（Step-Up）"><a href="#2-Boost-升压变换器（Step-Up）" class="headerlink" title="2. Boost 升压变换器（Step-Up）"></a>2. Boost 升压变换器（Step-Up）</h3><p><img src="/2026/12/02/power-topologies-complete-guide/fig2_boost_circuit_wave.png" alt="Boost升压变换器原理图与开关级波形仿真"><br><em>图 2：Boost 升压变换器完整原理图（左）与 12V→24V 开关级仿真波形（右）</em></p>
+<ul>
+<li><strong>结构变化带来的物理反转</strong>：把电感 $L$ 挪到了输入端，把开关管 $Q_1$ 并联在电感后方对地。</li>
+<li><strong>工作原理</strong>：<ul>
+<li>$Q_1$ 导通时：$V_{in}$ 直接给电感 $L$ 充磁储能，$D_1$ 反偏截止，负载完全靠输出电容 $C_{out}$ 维持供电。</li>
+<li>$Q_1$ 关断时：电感产生“左负右正”的感应电动势，<strong>与输入电压 $V_{in}$ 串联叠加</strong>，冲过 $D_1$ 向负载和 $C_{out}$ 供电！</li>
+<li>由伏秒平衡：$V_{in} D &#x3D; (V_{out} - V_{in})(1-D) \implies$ **$V_{out} &#x3D; \frac{V_{in}}{1 - D}$**。</li>
+</ul>
+</li>
+<li><strong>优缺点</strong>：<ul>
+<li><strong>优点</strong>：<strong>输入端直接串联电感，输入电流连续平滑</strong>（非常适合光伏 MPPT 电流采样与 PFC 功率因数校正）。</li>
+<li><strong>缺点</strong>：<strong>输出二极管电流是断续脉冲</strong>，输出电容纹波电流压力大；<strong>天然无法做到输出短路保护</strong>（即便关断 $Q_1$，输入电源依然可通过 $L \to D_1$ 直通短路点）；传递函数存在<strong>右半平面零点（RHPZ）</strong>，软件控制环路带宽不能设太高。</li>
+</ul>
+</li>
+</ul>
+<hr>
+<h2 id="二、-小功率隔离霸主：单端反激（Flyback）"><a href="#二、-小功率隔离霸主：单端反激（Flyback）" class="headerlink" title="二、 小功率隔离霸主：单端反激（Flyback）"></a>二、 小功率隔离霸主：单端反激（Flyback）</h2><p>当功率在 $5\text{W} \sim 120\text{W}$ 且必须满足安规隔离（如手机充电器、逆变器内部辅助电源）时，<strong>反激（Flyback）</strong>几乎是性价比最高的唯一选择。</p>
+<p><img src="/2026/12/02/power-topologies-complete-guide/fig3_flyback_circuit.png" alt="单端反激Flyback电路原理图"><br><em>图 3：单端反激电路完整原理图（含电流采样电阻 $R_s$、RCD 漏感吸收网络及同名端标识）</em></p>
+<ul>
+<li><strong>本质理解</strong>：<strong>反激并不是传统意义上的“变压器”，而是一个“带电气隔离的耦合电感（隔离版 Buck-Boost）”</strong>！注意看图 3 中变压器 $T_1$ 原副边两个<strong>位置相反的黑点（同名端）</strong>：<ul>
+<li><strong>$Q_1$ 导通时</strong>：原边绕组上正下负，副边绕组感应出<strong>上负下正</strong>，$D_2$ 反偏截止！此时能量全部<strong>暂存在变压器气隙磁场里</strong>（并非边充边放）。</li>
+<li><strong>$Q_1$ 关断时</strong>：原副边电压极性同时反转，副边上正下负，$D_2$ 导通，储存的磁能释放到输出端 $C_{out}$ 和 $R_L$。</li>
+</ul>
+</li>
+<li><strong>为什么必须有图中的 $R_c, C_c, D_c$（RCD 钳位电路）？</strong><ul>
+<li>由于变压器存在绕组漏感 $L_{lk}$，$Q_1$ 关断瞬间漏感能量无法耦合到副边，会在 $Q_1$ 漏极产生极高的电压尖峰。RCD 网络专门用来“吃掉”漏感能量，防止 $Q_1$ 雪崩击穿。</li>
+</ul>
+</li>
+<li><strong>优缺点</strong>：<ul>
+<li><strong>优点</strong>：器件极少、成本极低、多路输出极方便（副边多绕几组线圈即可）、宽输入电压适应性强。</li>
+<li><strong>缺点</strong>：磁芯需要开气隙防饱和，利用率低且漏感损耗大；输出脉动大、功率一般不超过 $120\text{W} \sim 150\text{W}$。</li>
+</ul>
+</li>
+</ul>
+<hr>
+<h2 id="三、-中大功率桥式隔离：半桥（Half-Bridge）vs-全桥（Full-Bridge-DAB）"><a href="#三、-中大功率桥式隔离：半桥（Half-Bridge）vs-全桥（Full-Bridge-DAB）" class="headerlink" title="三、 中大功率桥式隔离：半桥（Half-Bridge）vs 全桥（Full-Bridge &#x2F; DAB）"></a>三、 中大功率桥式隔离：半桥（Half-Bridge）vs 全桥（Full-Bridge &#x2F; DAB）</h2><p>功率突破 $150\text{W}$ 来到几百瓦至几十千瓦，单端拓扑的磁芯复位与器件应力已到极限，必须采用<strong>双向对称励磁的桥式拓扑</strong>（磁芯工作在 B-H 曲线第一、三象限，利用率翻倍）。</p>
+<h3 id="1-半桥拓扑（Half-Bridge）"><a href="#1-半桥拓扑（Half-Bridge）" class="headerlink" title="1. 半桥拓扑（Half-Bridge）"></a>1. 半桥拓扑（Half-Bridge）</h3><p><img src="/2026/12/02/power-topologies-complete-guide/fig4_half_bridge_circuit.png" alt="半桥Half-Bridge隔离变换器原理图"><br><em>图 4：半桥隔离变换器原理图（分压电容 $C_1&#x2F;C_2$、隔直电容 $C_b$ 与副边 LC 滤波）</em></p>
+<ul>
+<li><strong>结构与原理</strong>：<ul>
+<li>左侧由两个串联电容 $C_1, C_2$ 将输入母线分压成 $\frac{1}{2}V_{in}$，右侧由 $Q_1, Q_2$ 交替互补导通（中间留死区）。</li>
+<li>变压器原边接在开关中点与电容中点之间，因此**原边承受的交流方波幅值为 $\pm \frac{V_{in}}{2}$**。</li>
+<li>图中的<strong>隔直电容 $C_b$</strong> 是半桥的点睛之笔：它自动阻断了任何可能存在的直流分量，<strong>天然防止变压器磁芯直流偏磁饱和</strong>。</li>
+</ul>
+</li>
+<li><strong>优缺点</strong>：<ul>
+<li><strong>优点</strong>：开关管仅承受 $V_{in}$ 耐压，天然防偏磁，非常适合 $120\text{W} \sim 1\text{kW}$ 工业电源及谐振 <strong>LLC 半桥</strong>（当前百瓦~千瓦高效率标配）。</li>
+<li><strong>缺点</strong>：原边电压减半意味着同等功率下原边电流翻倍，限制了向更大功率的扩展。</li>
+</ul>
+</li>
+</ul>
+<h3 id="2-全桥（Full-Bridge）与双向双有源桥（DAB）"><a href="#2-全桥（Full-Bridge）与双向双有源桥（DAB）" class="headerlink" title="2. 全桥（Full-Bridge）与双向双有源桥（DAB）"></a>2. 全桥（Full-Bridge）与双向双有源桥（DAB）</h3><p><img src="/2026/12/02/power-topologies-complete-guide/fig5_full_bridge_dab_circuit.png" alt="全桥与双向双有源桥DAB原理图"><br><em>图 5：全桥 &#x2F; 双向双有源桥（DAB）原理图（储能 PCS 800V↔400V 高频隔离核心，参考 TI TIDA-010054）</em></p>
+<ul>
+<li><strong>从单向全桥到双向 DAB</strong>：<ul>
+<li>原边由 4 个开关管（$Q_1 \sim Q_4$）组成完整 H 桥，对角导通时施加在变压器原边的电压幅值为 **$\pm V_{in}$**（是半桥的两倍，同等电流下功率直接翻倍！）。</li>
+<li>在大功率储能 PCS 与充电桩中（如 <strong>TI <code>TIDA-010054</code> 10kW 参考设计</strong>），副边不再用二极管整流，而是同样换成 4 个可控 MOSFET（$Q_5 \sim Q_8$），构成<strong>双有源桥（Dual Active Bridge, DAB）</strong>！</li>
+</ul>
+</li>
+<li><strong>软件控制精髓（单移相 SPS &#x2F; 双移相 DPS）</strong>：<ul>
+<li>软件工程师通过控制原边全桥与副边全桥之间的**移相角 $\varphi$**，即可让能量借助移相电感 $L_r$ <strong>在原副边之间丝滑地双向流动</strong>（正移相给电池充电，负移相电池放电），且天然具备 <strong>ZVS（零电压软开关）</strong> 特性，峰值效率可达 **98.7%**！</li>
+</ul>
+</li>
+<li><strong>优缺点</strong>：<ul>
+<li><strong>优点</strong>：功率密度极高（$1\text{kW} \sim 20\text{kW}+$）、支持隔离双向能量流、软开关效率极高。</li>
+<li><strong>缺点</strong>：8 个开关管（DAB）驱动电路复杂；全桥若对称度控制不好极易产生直流偏磁；软件移相控制与轻载回流功率优化算法门槛较高（参考 IEEE TPEL 2008&#x2F;2014 经典论文）。</li>
+</ul>
+</li>
+</ul>
+<hr>
+<h2 id="四、-五大拓扑选型全景与软件控制要点"><a href="#四、-五大拓扑选型全景与软件控制要点" class="headerlink" title="四、 五大拓扑选型全景与软件控制要点"></a>四、 五大拓扑选型全景与软件控制要点</h2><p><img src="/2026/12/02/power-topologies-complete-guide/fig6_topology_selection_map.png" alt="开关电源五大经典拓扑选型地图"><br><em>图 6：按输出功率等级与电气隔离需求划分的五大拓扑选型地图（作者自绘）</em></p>
+<table>
+<thead>
+<tr>
+<th align="left">拓扑</th>
+<th align="left">隔离性</th>
+<th align="left">典型功率</th>
+<th align="left">理想变压比 ($V_{out}$)</th>
+<th align="left">开关管数量</th>
+<th align="left">核心优点</th>
+<th align="left">核心缺点</th>
+<th align="left">软件控制核心关注点</th>
+</tr>
+</thead>
+<tbody><tr>
+<td align="left"><strong>Buck</strong></td>
+<td align="left">非隔离</td>
+<td align="left">$5\text{W}\sim 200\text{W}$</td>
+<td align="left">$D \cdot V_{in}$</td>
+<td align="left">1~2 管</td>
+<td align="left">极简高效、输出电流连续</td>
+<td align="left">仅降压、输入电流断续</td>
+<td align="left">电压&#x2F;电流环抗饱和 PID、同步死区</td>
+</tr>
+<tr>
+<td align="left"><strong>Boost</strong></td>
+<td align="left">非隔离</td>
+<td align="left">$5\text{W}\sim 500\text{W}$</td>
+<td align="left">$\frac{V_{in}}{1-D}$</td>
+<td align="left">1~2 管</td>
+<td align="left"><strong>输入电流连续</strong>（利好 MPPT&#x2F;PFC）</td>
+<td align="left">输出脉冲大、短路保护难、有 RHPZ</td>
+<td align="left">限制带宽避开右半平面零点、软启动防浪涌</td>
+</tr>
+<tr>
+<td align="left"><strong>反激 (Flyback)</strong></td>
+<td align="left"><strong>隔离</strong></td>
+<td align="left">$5\text{W}\sim 120\text{W}$</td>
+<td align="left">$\frac{N_s}{N_p}\frac{D}{1-D}V_{in}$</td>
+<td align="left">1 管</td>
+<td align="left">极低成本、易做多路输出</td>
+<td align="left">漏感尖峰需 RCD、功率受限</td>
+<td align="left">峰值电流模式控制（斜坡补偿防次谐波振荡）</td>
+</tr>
+<tr>
+<td align="left"><strong>半桥 &#x2F; LLC</strong></td>
+<td align="left"><strong>隔离</strong></td>
+<td align="left">$120\text{W}\sim 1\text{kW}$</td>
+<td align="left">$\frac{N_s}{2N_p}V_{in}$ (硬开关)</td>
+<td align="left">2 管</td>
+<td align="left">隔直防偏磁、软开关效率极高</td>
+<td align="left">电流加倍、功率上限不如全桥</td>
+<td align="left">变频调制（PFM）或死区优化实现 ZVS</td>
+</tr>
+<tr>
+<td align="left"><strong>全桥 &#x2F; DAB</strong></td>
+<td align="left"><strong>隔离</strong></td>
+<td align="left">$1\text{kW}\sim 20\text{kW}+$</td>
+<td align="left">$\frac{N_s}{N_p}V_{in}$</td>
+<td align="left">4 管 &#x2F; 8 管</td>
+<td align="left"><strong>功率大、天然双向、效率高达 98%+</strong></td>
+<td align="left">驱动多、防偏磁、轻载回流损耗</td>
+<td align="left"><strong>移相控制（SPS&#x2F;DPS&#x2F;EPS）</strong>、直流偏磁抑制</td>
+</tr>
+</tbody></table>
+<hr>
+<h2 id="五、-权威参考资料、论文与延伸阅读（已核验来源）"><a href="#五、-权威参考资料、论文与延伸阅读（已核验来源）" class="headerlink" title="五、 权威参考资料、论文与延伸阅读（已核验来源）"></a>五、 权威参考资料、论文与延伸阅读（已核验来源）</h2><ol>
+<li><strong>Texas Instruments (TI) 权威电源手册与参考设计</strong>：<ul>
+<li><strong>TI Power Topologies Handbook</strong>（Markus Zehendner &amp; Matthias Ulmann 著）：系统性总结了 Buck、Boost、Flyback、Half-Bridge、Full-Bridge 等全系拓扑波形与公式，已集成至 TI <code>Power Stage Designer</code> 工具。</li>
+<li><strong>TI 应用报告 SLVA477B</strong>：<em>Basic Calculation of a Buck Converter’s Power Stage</em>（Buck 电感&#x2F;电容&#x2F;纹波精准计算）。</li>
+<li><strong>TI 参考设计 TIDA-010054</strong>：<em>10-kW Bidirectional Dual Active Bridge Reference Design</em>（基于 C2000 <code>TMS320F280039</code> + SiC，实测峰值效率 98.7%）。</li>
+</ul>
+</li>
+<li><strong>IEEE 奠基性学术论文</strong>：<ul>
+<li>B. Zhao, Q. Song, W. Liu, and Y. Sun, <em>“Overview of Dual-Active-Bridge Isolated Bidirectional DC–DC Converter for High-Frequency-Link Power-Conversion System,”</em> <strong>IEEE Transactions on Power Electronics</strong>, vol. 29, no. 8, pp. 4091–4106, Aug. 2014.</li>
+<li>H. Bai and C. Mi, <em>“Eliminate Reactive Power and Increase System Efficiency of Isolated Bidirectional Dual-Active-Bridge DC–DC Converters Using Novel Dual-Phase-Shift Control,”</em> <strong>IEEE Transactions on Power Electronics</strong>, vol. 23, no. 6, pp. 2905–2914, Nov. 2008.</li>
+</ul>
+</li>
+<li><strong>社区视频与实战专栏（B站 &#x2F; CSDN &#x2F; DigiKey）</strong>：<ul>
+<li><strong>DigiKey &#x2F; CSDN 电源拓扑系列</strong>：系统对比 Buck&#x2F;Boost&#x2F;反激&#x2F;半桥&#x2F;全桥的应用边界与设计坑点。</li>
+<li><strong>B站电源实战视频</strong>：搜索 <code>开关电源反激变压器设计</code> 或 <code>移相全桥/DAB Simulink 仿真</code>，可深入学习磁芯气隙计算与 ZVS 波形实测。</li>
+</ul>
+</li>
+</ol>
+</article><div class="post-copyright"><div class="post-copyright__author"><span class="post-copyright-meta"><i class="fas fa-circle-user fa-fw"></i>文章作者: </span><span class="post-copyright-info"><a href="https://ljj897.github.io">林俊杰</a></span></div><div class="post-copyright__type"><span class="post-copyright-meta"><i class="fas fa-square-arrow-up-right fa-fw"></i>文章链接: </span><span class="post-copyright-info"><a href="https://ljj897.github.io/2026/12/02/power-topologies-complete-guide/">https://ljj897.github.io/2026/12/02/power-topologies-complete-guide/</a></span></div><div class="post-copyright__notice"><span class="post-copyright-meta"><i class="fas fa-circle-exclamation fa-fw"></i>版权声明: </span><span class="post-copyright-info">本博客所有文章除特别声明外，均采用 <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/" target="_blank">CC BY-NC-SA 4.0</a> 许可协议。转载请注明来自 <a href="https://ljj897.github.io" target="_blank">陀飞轮@BLOG</a>！</span></div></div><div class="tag_share"><div class="post-meta__tag-list"><a class="post-meta__tags" href="/tags/%E7%94%B5%E6%BA%90%E6%8B%93%E6%89%91/">电源拓扑</a><a class="post-meta__tags" href="/tags/Buck/">Buck</a><a class="post-meta__tags" href="/tags/Boost/">Boost</a><a class="post-meta__tags" href="/tags/%E5%8F%8D%E6%BF%80/">反激</a><a class="post-meta__tags" href="/tags/%E5%8D%8A%E6%A1%A5%E5%85%A8%E6%A1%A5/">半桥全桥</a><a class="post-meta__tags" href="/tags/DAB/">DAB</a></div><div class="post_share"><div class="social-share" data-image="/2026/12/02/power-topologies-complete-guide/fig6_topology_selection_map.png" data-sites="facebook,twitter,wechat,weibo,qq"></div><link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/butterfly-extsrc@1.1.3/sharejs/dist/css/share.min.css" media="print" onload="this.media='all'"><script src="https://cdn.jsdelivr.net/npm/butterfly-extsrc@1.1.3/sharejs/dist/js/social-share.min.js" defer></script></div></div><nav class="pagination-post" id="pagination"><div class="next-post pull-full"><a href="/2026/12/02/inverter-topologies-guide/" title="光储逆变器主流拓扑全解：H4/H5/HERIC/H6 与两电平/NPC/T型三电平结构、原理与优缺点深度对比"><img class="cover" src="/2026/12/02/inverter-topologies-guide/fig4_2l_vs_npc_vs_tnpc.png" onerror="onerror=null;src='/img/404.jpg'" alt="cover of next post"><div class="pagination-info"><div class="label">下一篇</div><div class="next_info">光储逆变器主流拓扑全解：H4/H5/HERIC/H6 与两电平/NPC/T型三电平结构、原理与优缺点深度对比</div></div></a></div></nav></div><div class="aside-content" id="aside-content"><div class="card-widget card-info"><div class="is-center"><div class="avatar-img"><img src="/img/me.png" onerror="this.onerror=null;this.src='/img/friend_404.gif'" alt="avatar"/></div><div class="author-info__name">林俊杰</div><div class="author-info__description">carpe diem</div></div><div class="card-info-data site-data is-center"><a href="/archives/"><div class="headline">文章</div><div class="length-num">12</div></a><a href="/tags/"><div class="headline">标签</div><div class="length-num">27</div></a><a href="/categories/"><div class="headline">分类</div><div class="length-num">5</div></a></div><a id="card-info-btn" target="_blank" rel="noopener" href="https://github.com/ljj897"><i class="fab fa-github"></i><span>Follow Me</span></a><div class="card-info-social-icons is-center"><a class="social-icon" href="https://github.com/" target="_blank" title="Github"><i class="fab fa-github"></i></a><a class="social-icon" href="https://blog.csdn.net/" target="_blank" title="CSDN"><i class="fa fa-book-open"></i></a><a class="social-icon" href="mailto:1543388061@qq.com" target="_blank" title="Email"><i class="fas fa-envelope-open-text"></i></a></div></div><div class="card-widget card-announcement"><div class="item-headline"><i class="fas fa-bullhorn fa-shake"></i><span>公告</span></div><div class="announcement_content">This is my Blog</div></div><div class="sticky_layout"><div class="card-widget" id="card-toc"><div class="item-headline"><i class="fas fa-stream"></i><span>目录</span><span class="toc-percentage"></span></div><div class="toc-content"><ol class="toc"><li class="toc-item toc-level-2"><a class="toc-link" href="#%E4%B8%80%E3%80%81-%E9%9D%9E%E9%9A%94%E7%A6%BB%E5%9F%BA%E7%A1%80%E6%8B%93%E6%89%91%EF%BC%9ABuck%EF%BC%88%E9%99%8D%E5%8E%8B%EF%BC%89%E4%B8%8E-Boost%EF%BC%88%E5%8D%87%E5%8E%8B%EF%BC%89"><span class="toc-number">1.</span> <span class="toc-text">一、 非隔离基础拓扑：Buck（降压）与 Boost（升压）</span></a><ol class="toc-child"><li class="toc-item toc-level-3"><a class="toc-link" href="#1-Buck-%E9%99%8D%E5%8E%8B%E5%8F%98%E6%8D%A2%E5%99%A8%EF%BC%88Step-Down%EF%BC%89"><span class="toc-number">1.1.</span> <span class="toc-text">1. Buck 降压变换器（Step-Down）</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#2-Boost-%E5%8D%87%E5%8E%8B%E5%8F%98%E6%8D%A2%E5%99%A8%EF%BC%88Step-Up%EF%BC%89"><span class="toc-number">1.2.</span> <span class="toc-text">2. Boost 升压变换器（Step-Up）</span></a></li></ol></li><li class="toc-item toc-level-2"><a class="toc-link" href="#%E4%BA%8C%E3%80%81-%E5%B0%8F%E5%8A%9F%E7%8E%87%E9%9A%94%E7%A6%BB%E9%9C%B8%E4%B8%BB%EF%BC%9A%E5%8D%95%E7%AB%AF%E5%8F%8D%E6%BF%80%EF%BC%88Flyback%EF%BC%89"><span class="toc-number">2.</span> <span class="toc-text">二、 小功率隔离霸主：单端反激（Flyback）</span></a></li><li class="toc-item toc-level-2"><a class="toc-link" href="#%E4%B8%89%E3%80%81-%E4%B8%AD%E5%A4%A7%E5%8A%9F%E7%8E%87%E6%A1%A5%E5%BC%8F%E9%9A%94%E7%A6%BB%EF%BC%9A%E5%8D%8A%E6%A1%A5%EF%BC%88Half-Bridge%EF%BC%89vs-%E5%85%A8%E6%A1%A5%EF%BC%88Full-Bridge-DAB%EF%BC%89"><span class="toc-number">3.</span> <span class="toc-text">三、 中大功率桥式隔离：半桥（Half-Bridge）vs 全桥（Full-Bridge &#x2F; DAB）</span></a><ol class="toc-child"><li class="toc-item toc-level-3"><a class="toc-link" href="#1-%E5%8D%8A%E6%A1%A5%E6%8B%93%E6%89%91%EF%BC%88Half-Bridge%EF%BC%89"><span class="toc-number">3.1.</span> <span class="toc-text">1. 半桥拓扑（Half-Bridge）</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#2-%E5%85%A8%E6%A1%A5%EF%BC%88Full-Bridge%EF%BC%89%E4%B8%8E%E5%8F%8C%E5%90%91%E5%8F%8C%E6%9C%89%E6%BA%90%E6%A1%A5%EF%BC%88DAB%EF%BC%89"><span class="toc-number">3.2.</span> <span class="toc-text">2. 全桥（Full-Bridge）与双向双有源桥（DAB）</span></a></li></ol></li><li class="toc-item toc-level-2"><a class="toc-link" href="#%E5%9B%9B%E3%80%81-%E4%BA%94%E5%A4%A7%E6%8B%93%E6%89%91%E9%80%89%E5%9E%8B%E5%85%A8%E6%99%AF%E4%B8%8E%E8%BD%AF%E4%BB%B6%E6%8E%A7%E5%88%B6%E8%A6%81%E7%82%B9"><span class="toc-number">4.</span> <span class="toc-text">四、 五大拓扑选型全景与软件控制要点</span></a></li><li class="toc-item toc-level-2"><a class="toc-link" href="#%E4%BA%94%E3%80%81-%E6%9D%83%E5%A8%81%E5%8F%82%E8%80%83%E8%B5%84%E6%96%99%E3%80%81%E8%AE%BA%E6%96%87%E4%B8%8E%E5%BB%B6%E4%BC%B8%E9%98%85%E8%AF%BB%EF%BC%88%E5%B7%B2%E6%A0%B8%E9%AA%8C%E6%9D%A5%E6%BA%90%EF%BC%89"><span class="toc-number">5.</span> <span class="toc-text">五、 权威参考资料、论文与延伸阅读（已核验来源）</span></a></li></ol></div></div><div class="card-widget card-recent-post"><div class="item-headline"><i class="fas fa-history"></i><span>最新文章</span></div><div class="aside-list"><div class="aside-list-item"><a class="thumbnail" href="/2026/12/02/power-topologies-complete-guide/" title="开关电源经典拓扑全图鉴：Buck、Boost、反激、半桥、全桥/DAB 原理图解、波形仿真与选型指南"><img src="/2026/12/02/power-topologies-complete-guide/fig6_topology_selection_map.png" onerror="this.onerror=null;this.src='/img/404.jpg'" alt="开关电源经典拓扑全图鉴：Buck、Boost、反激、半桥、全桥/DAB 原理图解、波形仿真与选型指南"/></a><div class="content"><a class="title" href="/2026/12/02/power-topologies-complete-guide/" title="开关电源经典拓扑全图鉴：Buck、Boost、反激、半桥、全桥/DAB 原理图解、波形仿真与选型指南">开关电源经典拓扑全图鉴：Buck、Boost、反激、半桥、全桥/DAB 原理图解、波形仿真与选型指南</a><time datetime="2026-12-02T15:32:00.000Z" title="发表于 2026-12-02 23:32:00">2026-12-02</time></div></div><div class="aside-list-item"><a class="thumbnail" href="/2026/12/02/inverter-topologies-guide/" title="光储逆变器主流拓扑全解：H4/H5/HERIC/H6 与两电平/NPC/T型三电平结构、原理与优缺点深度对比"><img src="/2026/12/02/inverter-topologies-guide/fig4_2l_vs_npc_vs_tnpc.png" onerror="this.onerror=null;this.src='/img/404.jpg'" alt="光储逆变器主流拓扑全解：H4/H5/HERIC/H6 与两电平/NPC/T型三电平结构、原理与优缺点深度对比"/></a><div class="content"><a class="title" href="/2026/12/02/inverter-topologies-guide/" title="光储逆变器主流拓扑全解：H4/H5/HERIC/H6 与两电平/NPC/T型三电平结构、原理与优缺点深度对比">光储逆变器主流拓扑全解：H4/H5/HERIC/H6 与两电平/NPC/T型三电平结构、原理与优缺点深度对比</a><time datetime="2026-12-02T15:20:00.000Z" title="发表于 2026-12-02 23:20:00">2026-12-02</time></div></div><div class="aside-list-item"><a class="thumbnail" href="/2026/11/30/digital-power-sogi-pll/" title="单相锁相环 SOGI-PLL 原理与 C 语言离散化：为什么电网畸变时过零检测会彻底失效？"><img src="/2026/11/30/digital-power-sogi-pll/fig4_pll_sim_comparison.png" onerror="this.onerror=null;this.src='/img/404.jpg'" alt="单相锁相环 SOGI-PLL 原理与 C 语言离散化：为什么电网畸变时过零检测会彻底失效？"/></a><div class="content"><a class="title" href="/2026/11/30/digital-power-sogi-pll/" title="单相锁相环 SOGI-PLL 原理与 C 语言离散化：为什么电网畸变时过零检测会彻底失效？">单相锁相环 SOGI-PLL 原理与 C 语言离散化：为什么电网畸变时过零检测会彻底失效？</a><time datetime="2026-11-30T12:50:00.000Z" title="发表于 2026-11-30 20:50:00">2026-11-30</time></div></div><div class="aside-list-item"><a class="thumbnail" href="/2026/11/29/digital-power-anti-windup-pid/" title="数字电源控制基石：抗积分饱和 PID 与位置/增量式算法深度对比（附 C 语言精华实现）"><img src="/2026/11/29/digital-power-anti-windup-pid/fig4_antiwindup_sim.png" onerror="this.onerror=null;this.src='/img/404.jpg'" alt="数字电源控制基石：抗积分饱和 PID 与位置/增量式算法深度对比（附 C 语言精华实现）"/></a><div class="content"><a class="title" href="/2026/11/29/digital-power-anti-windup-pid/" title="数字电源控制基石：抗积分饱和 PID 与位置/增量式算法深度对比（附 C 语言精华实现）">数字电源控制基石：抗积分饱和 PID 与位置/增量式算法深度对比（附 C 语言精华实现）</a><time datetime="2026-11-29T08:55:00.000Z" title="发表于 2026-11-29 16:55:00">2026-11-29</time></div></div><div class="aside-list-item no-cover"><div class="content"><a class="title" href="/2026/11/29/ai-platforms-top5-2026-11-29/" title="2026年11月全网 26 大 AI 与技术平台 Top 5 热点全景盘点（附深度点评）">2026年11月全网 26 大 AI 与技术平台 Top 5 热点全景盘点（附深度点评）</a><time datetime="2026-11-29T08:32:00.000Z" title="发表于 2026-11-29 16:32:00">2026-11-29</time></div></div></div></div></div></div></main><footer id="footer" style="background-image: url('/img/bg.jpg')"><div id="footer-wrap"><div class="copyright">&copy;2020 - 2026 By 林俊杰</div><div class="footer_custom_text"><p><a style="margin-inline:5px" target="_blank" href="https://hexo.io/"><img src="https://img.shields.io/badge/Frame-Hexo-blue?style=flat&logo=hexo" title="博客框架为 Hexo" alt="HEXO"></a><a style="margin-inline:5px" target="_blank" href="https://butterfly.js.org/"><img src="https://img.shields.io/badge/Theme-Butterfly-6513df?style=flat&logo=bitdefender" title="主题采用 Butterfly" alt="Butterfly"></a><a style="margin-inline:5px" target="_blank" href="https://www.jsdelivr.com/"><img src="https://img.shields.io/badge/CDN-jsDelivr-orange?style=flat&logo=jsDelivr" title="本站使用 Jsdelivr 为静态资源提供CDN加速" alt="Jsdelivr"></a><a style="margin-inline:5px" target="_blank" href="https://github.com/"><img src="https://img.shields.io/badge/Source-Github-d021d6?style=flat&logo=GitHub" title="本站项目由 GitHub 托管" alt="GitHub"></a><a style="margin-inline:5px" target="_blank" href="http://creativecommons.org/licenses/by-nc-sa/4.0/"><img src="https://img.shields.io/badge/Copyright-BY--NC--SA%204.0-d42328?style=flat&logo=Claris" alt="img" title="本站采用知识共享署名-非商业性使用-相同方式共享4.0国际许可协议进行许可"></a></p></div></div></footer></div><div id="rightside"><div id="rightside-config-hide"><button id="readmode" type="button" title="阅读模式"><i class="fas fa-book-open"></i></button><button id="darkmode" type="button" title="浅色和深色模式转换"><i class="fas fa-adjust"></i></button><button id="hide-aside-btn" type="button" title="单栏和双栏切换"><i class="fas fa-arrows-alt-h"></i></button></div><div id="rightside-config-show"><button id="rightside-config" type="button" title="设置"><i class="fas fa-cog fa-spin"></i></button><button class="close" id="mobile-toc-button" type="button" title="目录"><i class="fas fa-list-ul"></i></button><button id="go-up" type="button" title="回到顶部"><span class="scroll-percent"></span><i class="fas fa-arrow-up"></i></button></div></div><div><script src="/js/utils.js?v=4.13.0"></script><script src="/js/main.js?v=4.13.0"></script><script src="https://cdn.jsdelivr.net/npm/@fancyapps/ui@5.0.33/dist/fancybox/fancybox.umd.min.js"></script><div class="js-pjax"><script>if (!window.MathJax) {
+  window.MathJax = {
+    tex: {
+      inlineMath: [['$', '$'], ['\\(', '\\)']],
+      tags: 'ams'
+    },
+    chtml: {
+      scale: 1.1
+    },
+    options: {
+      renderActions: {
+        findScript: [10, doc => {
+          for (const node of document.querySelectorAll('script[type^="math/tex"]')) {
+            const display = !!node.type.match(/; *mode=display/)
+            const math = new doc.options.MathItem(node.textContent, doc.inputJax[0], display)
+            const text = document.createTextNode('')
+            node.parentNode.replaceChild(text, node)
+            math.start = {node: text, delim: '', n: 0}
+            math.end = {node: text, delim: '', n: 0}
+            doc.math.push(math)
+          }
+        }, '']
+      }
+    }
+  }
+  
+  const script = document.createElement('script')
+  script.src = '/js/tex-svg.min.js'
+  script.id = 'MathJax-script'
+  script.async = true
+  document.head.appendChild(script)
+} else {
+  MathJax.startup.document.state(0)
+  MathJax.texReset()
+  MathJax.typesetPromise()
+}</script></div><div class="aplayer no-destroy" data-id="10051718332" data-server="netease" data-type="playlist" data-order="list" data-fixed="true" data-preload="auto" data-autoplay="false" data-mutex="true"></div><script id="canvas_nest" defer="defer" color="0,0,255" opacity="0.7" zIndex="-1" count="99" mobile="false" src="https://cdn.jsdelivr.net/npm/butterfly-extsrc@1.1.3/dist/canvas-nest.min.js"></script><script src="https://cdn.jsdelivr.net/npm/butterfly-extsrc@1.1.3/dist/activate-power-mode.min.js"></script><script>POWERMODE.colorful = true;
+POWERMODE.shake = true;
+POWERMODE.mobile = true;
+document.body.addEventListener('input', POWERMODE);
+</script><link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/aplayer@1.10.1/dist/APlayer.min.css" media="print" onload="this.media='all'"><script src="https://cdn.jsdelivr.net/npm/aplayer@1.10.1/dist/APlayer.min.js"></script><script src="https://cdn.jsdelivr.net/npm/butterfly-extsrc@1.1.3/metingjs/dist/Meting.min.js"></script><script async data-pjax src="//busuanzi.ibruce.info/busuanzi/2.3/busuanzi.pure.mini.js"></script><div id="local-search"><div class="search-dialog"><nav class="search-nav"><span class="search-dialog-title">搜索</span><span id="loading-status"></span><button class="search-close-button"><i class="fas fa-times"></i></button></nav><div class="is-center" id="loading-database"><i class="fas fa-spinner fa-pulse"></i><span>  数据库加载中</span></div><div class="search-wrap"><div id="local-search-input"><div class="local-search-box"><input class="local-search-box--input" placeholder="搜索文章" type="text"/></div></div><hr/><div id="local-search-results"></div><div id="local-search-stats-wrap"></div></div></div><div id="search-mask"></div><script src="/js/search/local-search.js?v=4.13.0"></script></div></div></body></html>
