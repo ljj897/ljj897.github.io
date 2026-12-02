@@ -59,13 +59,13 @@
             
             <tag> C2000 </tag>
             
-            <tag> STM32 </tag>
-            
             <tag> SOGI-PLL </tag>
             
             <tag> 锁相环 </tag>
             
             <tag> 并网逆变器 </tag>
+            
+            <tag> STM32 </tag>
             
         </tags>
       
