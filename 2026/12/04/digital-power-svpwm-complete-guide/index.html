@@ -170,7 +170,7 @@
 <li><strong>6 个有效非零矢量</strong>：$V_1(100), V_2(110), V_3(010), V_4(011), V_5(001), V_6(101)$，在空间上彼此相差 $60^\circ$，幅值均为 $\frac{2}{3} V_{dc}$，构成一个正六边形；</li>
 <li><strong>2 个零矢量</strong>：$V_0(000)$（三相全下管通）和 $V_7(111)$（三相全上管通），它们不向负载输出线电压，只用来“填空凑齐一个 PWM 周期”。</li>
 </ul>
-<p><img src="/2026/11/27/ai-hot-2026-11-27/m-complete-guide/gif1_svpwm_hexagon_vector.gif" alt="SVPWM 空间矢量合成动图"></p>
+<p><img src="/2026/12/04/digital-power-svpwm-complete-guide/gif1_svpwm_hexagon_vector.gif" alt="SVPWM 空间矢量合成动图"></p>
 <h3 id="动图动态拆解：它在怎么变？为什么这样变？"><a href="#动图动态拆解：它在怎么变？为什么这样变？" class="headerlink" title="动图动态拆解：它在怎么变？为什么这样变？"></a>动图动态拆解：它在怎么变？为什么这样变？</h3><ol>
 <li><p>**红箭头 $V_{ref}$ 在六边形内匀速扫过 $0^\circ \to 360^\circ$**：</p>
 <ul>
@@ -201,7 +201,7 @@
 <h2 id="二、-七段式对称发波：为什么每次只能翻转一相开关？"><a href="#二、-七段式对称发波：为什么每次只能翻转一相开关？" class="headerlink" title="二、 七段式对称发波：为什么每次只能翻转一相开关？"></a>二、 七段式对称发波：为什么每次只能翻转一相开关？</h2><p>算出 $T_1, T_2, T_0$ 后，在单片机一个 PWM 周期 $T_s$ 内怎么排布它们的先后顺序？如果乱排，一个周期内可能出现两相甚至三相同时开关，开关损耗翻倍且 EMI 爆炸。</p>
 <p>工业界（TI <code>SVGEN</code> &#x2F; ST <code>UM1052</code>）标准采用<strong>七段式对称调制</strong>：将零矢量平分给 <code>000</code> 和 <code>111</code> 放在两端和正中央，以第 I 扇区为例，序列固定为：</p>
 <p>$$\text{000} \to \text{100} \to \text{110} \to \text{111} \to \text{110} \to \text{100} \to \text{000}$$</p>
-<p><img src="/2026/11/27/ai-hot-2026-11-27/m-complete-guide/gif2_seven_segment_pwm.gif" alt="七段式对称 SVPWM 发波时序动图"></p>
+<p><img src="/2026/12/04/digital-power-svpwm-complete-guide/gif2_seven_segment_pwm.gif" alt="七段式对称 SVPWM 发波时序动图"></p>
 <h3 id="动图动态拆解：它在怎么变？为什么这样变？-1"><a href="#动图动态拆解：它在怎么变？为什么这样变？-1" class="headerlink" title="动图动态拆解：它在怎么变？为什么这样变？"></a>动图动态拆解：它在怎么变？为什么这样变？</h3><ol>
 <li><strong>观察 A、B、C 三相脉冲的上升沿与下降沿</strong>：<ul>
 <li>在前半周期（$0 \to T_s&#x2F;2$）：A 相最早变高（<code>000 → 100</code>），接着 B 相变高（<code>100 → 110</code>），最后 C 相变高（<code>110 → 111</code>）——<strong>每一次状态跳变，永远只有 1 个桥臂翻转！</strong></li>
@@ -217,7 +217,7 @@
 <hr>
 <h2 id="三、-数学本质揭秘：SVPWM-SPWM-零序三次谐波（马鞍波）"><a href="#三、-数学本质揭秘：SVPWM-SPWM-零序三次谐波（马鞍波）" class="headerlink" title="三、 数学本质揭秘：SVPWM &#x3D; SPWM + 零序三次谐波（马鞍波）"></a>三、 数学本质揭秘：SVPWM &#x3D; SPWM + 零序三次谐波（马鞍波）</h2><p>很多人学到这一步会困惑：<strong>SVPWM 既然把波形调成了奇奇怪怪的“马鞍波”，难道不会让电机或并网电流严重畸变吗？</strong></p>
 <p>下面这张动图直接给你演示从 <strong>100% 纯 SPWM</strong> 逐渐注入 <strong>Min-Max 三角波零序分量</strong> 变成 <strong>100% SVPWM 马鞍波</strong> 的全过程：</p>
-<p><img src="/2026/11/27/ai-hot-2026-11-27/m-complete-guide/gif3_spwm_vs_svpwm_saddle.gif" alt="SPWM 正弦波 vs SVPWM 马鞍波对比动图"></p>
+<p><img src="/2026/12/04/digital-power-svpwm-complete-guide/gif3_spwm_vs_svpwm_saddle.gif" alt="SPWM 正弦波 vs SVPWM 马鞍波对比动图"></p>
 <h3 id="动图动态拆解：它在怎么变？为什么这样变？-2"><a href="#动图动态拆解：它在怎么变？为什么这样变？-2" class="headerlink" title="动图动态拆解：它在怎么变？为什么这样变？"></a>动图动态拆解：它在怎么变？为什么这样变？</h3><ol>
 <li><p><strong>上半部分（相调制波 $V_a, V_b$）为什么顶峰被“压扁”成了马鞍形？</strong></p>
 <ul>
@@ -240,12 +240,12 @@
 </li>
 </ol>
 <hr>
-<h2 id="四、-工程计算流程与死区效应补偿（TI-SVGEN-ST-UM1052）"><a href="#四、-工程计算流程与死区效应补偿（TI-SVGEN-ST-UM1052）" class="headerlink" title="四、 工程计算流程与死区效应补偿（TI SVGEN &#x2F; ST UM1052）"></a>四、 工程计算流程与死区效应补偿（TI <code>SVGEN</code> &#x2F; ST <code>UM1052</code>）</h2><p><img src="/2026/11/27/ai-hot-2026-11-27/m-complete-guide/fig4_svpwm_sector_flow.png" alt="SVPWM 工程计算流程"></p>
+<h2 id="四、-工程计算流程与死区效应补偿（TI-SVGEN-ST-UM1052）"><a href="#四、-工程计算流程与死区效应补偿（TI-SVGEN-ST-UM1052）" class="headerlink" title="四、 工程计算流程与死区效应补偿（TI SVGEN &#x2F; ST UM1052）"></a>四、 工程计算流程与死区效应补偿（TI <code>SVGEN</code> &#x2F; ST <code>UM1052</code>）</h2><p><img src="/2026/12/04/digital-power-svpwm-complete-guide/fig4_svpwm_sector_flow.png" alt="SVPWM 工程计算流程"></p>
 <h3 id="1-过调制等比例缩减（防饱和失真）"><a href="#1-过调制等比例缩减（防饱和失真）" class="headerlink" title="1. 过调制等比例缩减（防饱和失真）"></a>1. 过调制等比例缩减（防饱和失真）</h3><p>当逆变器需求电压暂时超过六边形边界时，计算出的 $T_1 + T_2 &gt; T_s$。工程上绝对不能直接截断某一个时间，否则矢量角度会偏斜引起低次谐波，必须<strong>等比例缩减</strong>：</p>
 <p>$$T_1’ &#x3D; \frac{T_1}{T_1 + T_2} T_s, \quad T_2’ &#x3D; \frac{T_2}{T_1 + T_2} T_s$$</p>
 <h3 id="2-死区效应（Dead-Time-Effect）与极性前馈补偿"><a href="#2-死区效应（Dead-Time-Effect）与极性前馈补偿" class="headerlink" title="2. 死区效应（Dead-Time Effect）与极性前馈补偿"></a>2. 死区效应（Dead-Time Effect）与极性前馈补偿</h3><p>为了防止上下管直通炸管，硬件或定时器必须插入 $0.5\mu\text{s} \sim 2\mu\text{s}$ 的死区时间 $T_{dt}$。但正如 ST <code>UM1052</code> 指出的，死区期间上下管都关断，电流只能走体二极管续流，导致实际平均输出电压产生一个<strong>与电流方向严格相反的方波误差</strong>：</p>
 <p>$$\Delta V_{err} &#x3D; -\text{sign}(i_{phase}) \cdot \frac{T_{dt}}{T_{pwm}} V_{dc}$$</p>
-<p><img src="/2026/11/27/ai-hot-2026-11-27/m-complete-guide/fig5_deadtime_compensation.png" alt="死区效应与补偿对比图"></p>
+<p><img src="/2026/12/04/digital-power-svpwm-complete-guide/fig5_deadtime_compensation.png" alt="死区效应与补偿对比图"></p>
 <p>如图 5 所示：</p>
 <ul>
 <li><strong>未补偿（红线）</strong>：在电流过零点附近出现明显的<strong>“平顶钳位”畸变</strong>，并向系统注入严重的 5 次、7 次谐波（低速电机抖动、并网 THD 超标的头号元凶）；</li>
