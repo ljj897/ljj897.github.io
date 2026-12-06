@@ -4,6 +4,39 @@
   
     
     <entry>
+      <title>数字电源 LLC 谐振变换器实战：FHA 基波分析、增益曲线调参与 ZVS 软开关条件</title>
+      <link href="/2026/12/06/digital-power-llc-resonant-converter/"/>
+      <url>/2026/12/06/digital-power-llc-resonant-converter/</url>
+      
+        <content type="html"><![CDATA[<p>在服务器电源、光伏储能变流器、车载充电机（OBC）等中高功率隔离电源中，<strong>LLC 谐振变换器</strong>几乎是当之无愧的效率王者（整机效率轻松冲上 $96%\sim 97.5%$）。</p><p>相比传统的硬开关移相全桥或反激拓扑，LLC 仅靠 <strong>PFM（脉冲频率调制）</strong> 就能同时实现：</p><ol><li><strong>原边 MOSFET 全负载范围 ZVS（零电压开通）</strong>，彻底消除容性开通损耗与 $C_{\text{oss}}$ 放电尖峰；</li><li><strong>副边整流管在 $f_{\text{sw}} \le f_0$ 时自然实现 ZCS（零电流关断）</strong>，几乎彻底消除二极管反向恢复损耗；</li><li>原边开关管电压应力被天然钳位在母线电压 $V_{\text{in}}$，无硬开关寄生尖峰。</li></ol><p>但 LLC 的调参门槛也远高于普通 PWM 电源：<strong>电感比 $L_n$ 取多大？$Q_e$ 超标为什么会掉进容性区炸管？死区时间 $t_{\text{dead}}$ 和励磁电感 $L_m$ 怎么互相制约？</strong> 本文参考 <strong>TI 经典应用笔记 SLUP263（<em>Designing an LLC Resonant Half-Bridge Power Converter</em>）</strong>，用 <strong>2 张动态机理图 + 3 张工程解析图</strong>，带你一次性吃透 LLC 谐振腔设计闭环。</p><hr><h2 id="一、FHA-基波近似：把非线性开关网络变成线性交流电路"><a href="#一、FHA-基波近似：把非线性开关网络变成线性交流电路" class="headerlink" title="一、FHA 基波近似：把非线性开关网络变成线性交流电路"></a>一、FHA 基波近似：把非线性开关网络变成线性交流电路</h2><p>半桥开关管 $Q_1&#x2F;Q_2$ 以 $50%$ 占空比互补导通，在谐振腔输入端产生幅值为 $0\sim V_{\text{in}}$ 的方波电压；副边整流桥则将非正弦电流钳位并输送给直流输出电容 $C_o$ 与负载 $R_L$。</p><p>直接用时域微分方程求解非常繁琐，工程上标准做法是 <strong>FHA（First Harmonic Approximation，基波近似法）</strong>：忽略高次谐波，只保留开关频率 $f_{\text{sw}}$ 处的基波分量。</p><p><img src="/2026/12/06/digital-power-llc-resonant-converter/fig3_fha_equivalent_circuit.png" alt="LLC 半桥拓扑与 FHA 等效电路"></p><p>根据 TI <code>SLUP263</code> 推导，副边全波整流及直流负载 $R_L &#x3D; V_o &#x2F; I_o$ 折算到变压器原边（匝比 $n &#x3D; N_p &#x2F; N_s$）后的<strong>等效交流负载电阻 $R_{\text{ac}}$</strong> 为：<br>$$R_{\text{ac}} &#x3D; \frac{8 n^2}{\pi^2} R_L \approx 0.81, n^2 R_L$$</p><p>由此定义描述 LLC 谐振腔的三个核心归一化无量纲参数：</p><ol><li>**串联谐振频率 $f_0$ 与归一化频率 $f_n$**：<br>$$f_0 &#x3D; \frac{1}{2\pi \sqrt{L_r C_r}}, \qquad f_n &#x3D; \frac{f_{\text{sw}}}{f_0}$$</li><li>**电感比 $L_n$**（决定最高升压能力与励磁环流）：<br>$$L_n &#x3D; \frac{L_m}{L_r}$$</li><li>**品质因数 $Q_e$**（正比于负载电流，重载时 $Q_e$ 增大）：<br>$$Q_e &#x3D; \frac{\sqrt{L_r &#x2F; C_r}}{R_{\text{ac}}} &#x3D; \frac{\omega_0 L_r}{R_{\text{ac}}}$$</li></ol><p>于是，谐振腔的归一化直流电压增益 $M_g$ 可写成经典的 <strong>FHA 增益公式</strong>：<br>$$M_g(f_n, L_n, Q_e) &#x3D; \frac{L_n f_n^2}{\sqrt{\left[(L_n + 1) f_n^2 - 1\right]^2 + \left[f_n (f_n^2 - 1) Q_e L_n\right]^2}}$$</p><hr><h2 id="二、FHA-增益曲线调参：为什么重载会掉进“容性炸管区”？"><a href="#二、FHA-增益曲线调参：为什么重载会掉进“容性炸管区”？" class="headerlink" title="二、FHA 增益曲线调参：为什么重载会掉进“容性炸管区”？"></a>二、FHA 增益曲线调参：为什么重载会掉进“容性炸管区”？</h2><p>理解上面这条公式，最好的方式不是死记分母，而是盯着下面这张动态演化图看清<strong>“负载 $Q_e$、电感比 $L_n$ 与 ZVS 边界”</strong>三者如何博弈。</p><p><img src="/2026/12/06/digital-power-llc-resonant-converter/gif1_llc_gain_curve.gif" alt="LLC 增益曲线随负载 Q_e 动态演化"></p><h3 id="动图动态拆解：它在怎么变？为什么这样变？"><a href="#动图动态拆解：它在怎么变？为什么这样变？" class="headerlink" title="动图动态拆解：它在怎么变？为什么这样变？"></a>动图动态拆解：它在怎么变？为什么这样变？</h3><ol><li><strong>左图（增益曲线随负载 $Q_e$ 的塌陷与工作点左移）</strong>：<ul><li>当 $f_n &#x3D; 1.0$（即 $f_{\text{sw}} &#x3D; f_0$）时，公式中 $(f_n^2 - 1) &#x3D; 0$，分母虚部直接归零，无论负载 $Q_e$ 多大，**增益永远恒等于 $1.0$**——所有不同负载的曲线都在 $(1.0, 1.0)$ 这个神奇的“不动点”交汇！</li><li>当输入电压跌落（例如保持时间测试时 $V_{\text{in}}$ 降到最低），控制器需要抬高增益（例如图中虚线 $M_{\text{target}} &#x3D; 1.15$）来稳住输出电压，必须<strong>降频向左移动</strong>（$f_n &lt; 1$）。</li><li>随着负载加重（$Q_e$ 从 $0.15$ 升至 $0.85$），谐振腔阻尼变大，<strong>曲线的峰值增益 $M_{\max}$ 不断被压低</strong>！当 $Q_e$ 过大（例如 $Q_e &gt; 0.65$）时，整条曲线的最高峰甚至够不到目标增益 $1.15$，工作点撞上左侧红线标记的 <strong>ZVS 感性&#x2F;容性边界</strong>。</li></ul></li><li><strong>右图（输入阻抗相位角 $\angle Z_{\text{in}}$ 判据）</strong>：<ul><li>想要实现原边 MOSFET 的 ZVS，谐振腔输入阻抗必须呈<strong>感性</strong>（电流滞后于电压，即 $\angle Z_{\text{in}} &gt; 0^\circ$）。</li><li>一旦工作点越过峰值点滑入左侧<strong>容性区</strong>（$\angle Z_{\text{in}} &lt; 0^\circ$），电流超前电压，不仅 ZVS 彻底丢失，还会导致互补 MOSFET 强行开通时，对面管子的体二极管正处于反向恢复期——<strong>极高的 $di&#x2F;dt$ 反向恢复电流尖峰会在几微秒内直接炸管！</strong></li><li><strong>工程铁律</strong>：设计满载最大 $Q_{\max}$ 时，所选 $L_n$ 对应的峰值增益 $M_{\max}$ 必须至少比最低输入所需增益 $M_{\text{req_max}}$ 高出 <strong>$10% \sim 15%$ 安全裕量</strong>，把工作点牢牢锁在感性安全区内。</li></ul></li></ol><hr><h2 id="三、LLC-三大频率工作区时域波形与-ZVS-ZCS-物理过程"><a href="#三、LLC-三大频率工作区时域波形与-ZVS-ZCS-物理过程" class="headerlink" title="三、LLC 三大频率工作区时域波形与 ZVS&#x2F;ZCS 物理过程"></a>三、LLC 三大频率工作区时域波形与 ZVS&#x2F;ZCS 物理过程</h2><p>在实际开关周期内，原边谐振电流 $i_r(t)$ 与变压器励磁电流 $i_m(t)$ 各自扮演截然不同的角色：</p><ul><li><strong>$i_m(t)$ 不向副边传输能量</strong>，只负责在开关死区 $t_{\text{dead}}$ 内抽走 MOSFET 结电容 $C_{\text{oss}}$ 的电荷，<strong>创造 ZVS 条件</strong>；</li><li><strong>两者之差 $i_{\text{sec}}&#x2F;n &#x3D; i_r(t) - i_m(t)$ 才是真正流向副边给负载供电的电流</strong>！</li></ul><p><img src="/2026/12/06/digital-power-llc-resonant-converter/gif2_llc_zvs_modes.gif" alt="LLC 三大工作区时域波形动态切换"></p><h3 id="动图动态拆解：它在怎么变？为什么这样变？-1"><a href="#动图动态拆解：它在怎么变？为什么这样变？-1" class="headerlink" title="动图动态拆解：它在怎么变？为什么这样变？"></a>动图动态拆解：它在怎么变？为什么这样变？</h3><ol><li><strong>工况 1：$f_{\text{sw}} &lt; f_0$（动图前半段，如 $f_n &#x3D; 0.74$，降频升压区）</strong>：<ul><li>由于开关周期 $T_{\text{sw}}$ 长于谐振周期 $T_0$，半个开关周期还没结束，串联谐振半波就已经提前走完，**$i_r(t)$ 降回与 $i_m(t)$ 相等**（图中绿色阴影面积归零）。</li><li>此时副边电流自然归零，整流二极管（或同步整流管）实现了完美的 <strong>ZCS 零电流关断</strong>，零反向恢复损耗！</li><li>在剩下的半周期里，$i_r(t) &#x3D; i_m(t)$ 维持恒定，并在死区到来时以充沛的电流将待开通管 $V_{\text{ds}}$ 抽放到 $0\text{ V}$，随后 $V_{\text{gs}}$ 才拉高，达成 <strong>原边 ZVS + 副边 ZCS 双软开关</strong>。</li></ul></li><li><strong>工况 2：$f_{\text{sw}} &#x3D; f_0$（动图中段，$f_n &#x3D; 1.00$，额定最佳甜点）</strong>：<ul><li>谐振半波刚好占满整个半周期，$i_r(t)$ 呈现极其光滑的纯正弦波，峰值电流与有效值电流比最小、环流损耗最低，这是额定输入电压下效率最高的黄金工作点。</li></ul></li><li><strong>工况 3：$f_{\text{sw}} &gt; f_0$（动图后半段，如 $f_n &#x3D; 1.30$，升频降压区）</strong>：<ul><li>半个开关周期提前结束，谐振电流还来不及回落到 $i_m$ 就被强行换流切断，图中箭头所指位置<strong>副边整流管发生硬关断</strong>，引发较大的关断损耗与电压振铃（因此通常不建议在重载下长期运行于远高于 $f_0$ 的区域）。</li></ul></li></ol><hr><h2 id="四、ZVS-死区校核与电感比-L-n-的工程折中"><a href="#四、ZVS-死区校核与电感比-L-n-的工程折中" class="headerlink" title="四、ZVS 死区校核与电感比 $L_n$ 的工程折中"></a>四、ZVS 死区校核与电感比 $L_n$ 的工程折中</h2><p>很多新手按 FHA 算出了极漂亮的增益曲线，打板测试却发现<strong>轻载时 MOS 管发烫甚至失去 ZVS</strong>，根源几乎都出在下面两个隐蔽约束上：</p><p><img src="/2026/12/06/digital-power-llc-resonant-converter/fig4_zvs_deadtime_region.png" alt="ZVS 死区条件与电感比 L_n 折中"></p><ol><li><strong>死区时间放电判据（如左图）</strong>：<br>原边要实现 ZVS，励磁电流峰值 $I_{m,\text{pk}} &#x3D; \frac{n V_o}{4 L_m f_0}$ 必须在死区时间 $t_{\text{dead}}$ 内，把两个半桥开关管等效输出电容 $2 C_{\text{oss,eq}}$ 的电压从 $V_{\text{in}}$ 抽放至 $0\text{ V}$（考虑能量与电荷平衡，即 $I_{m,\text{pk}} \cdot t_{\text{dead}} \ge 2 C_{\text{oss,eq}} V_{\text{in}}$）。<br>化简后可得<strong>励磁电感 $L_m$ 的硬上限公式</strong>（以 $V_{\text{in}} \approx 2 n V_o$ 计）：<br>$$L_m \le \frac{t_{\text{dead}}}{16 , f_0 , C_{\text{oss,eq}}}$$<br><em>(工程上常按 $2\times$ 裕量保守估算，即 $L_m \le \frac{t_{\text{dead}}}{8 f_0 C_{\text{oss}}}$；若实测 $V_{\text{ds}}$ 在死区结束时还没降到零，就必须*<em>减小 $L_m$</em></em> 或<strong>适度拉长 $t_{\text{dead}}$</strong>)。*</li><li><strong>电感比 $L_n &#x3D; L_m &#x2F; L_r$ 的黄金甜点（如右图）</strong>：<ul><li><strong>$L_n$ 越小</strong>（例如 $2.5 \sim 3.5$）：低压峰值增益越高，宽输入范围适应性极强，且 $I_m$ 大极易满足 ZVS；但<strong>代价是额定工况下原边环流太大，导通损耗急剧上升</strong>。</li><li><strong>$L_n$ 越大</strong>（例如 $8 \sim 10$）：环流极小、额定效率高，但几乎没有升压能力，稍微掉电就会跌出 ZVS 安全区。</li><li><strong>工程共识</strong>：常规 AC&#x2F;DC 后端（带 PFC 母线 $380\sim 410\text{ V}$）一般将 <strong>$L_n$ 选在 $4.5 \sim 6.5$ 之间</strong>。</li></ul></li></ol><hr><h2 id="五、480W-400V-→-48V-10A-半桥-LLC-谐振腔-5-步手算闭环"><a href="#五、480W-400V-→-48V-10A-半桥-LLC-谐振腔-5-步手算闭环" class="headerlink" title="五、480W (400V → 48V &#x2F; 10A) 半桥 LLC 谐振腔 5 步手算闭环"></a>五、480W (400V → 48V &#x2F; 10A) 半桥 LLC 谐振腔 5 步手算闭环</h2><p>结合上一篇讲过的高频变压器设计，我们以一款标准的 <strong>480W 通信&#x2F;储能辅助电源（$V_{\text{in}} &#x3D; 340\sim 410\text{ VDC}$，额定 $400\text{ V}$，输出 $48\text{ V} &#x2F; 10\text{ A}$，$f_0 &#x3D; 100\text{ kHz}$）</strong> 为例，走一遍 TI <code>SLUP263</code> 标准设计流程：</p><p><img src="/2026/12/06/digital-power-llc-resonant-converter/fig5_llc_design_flow.png" alt="480W LLC 谐振腔 5 步设计闭环"></p><ol><li><strong>Step 1：确定变压器匝比 $n$ 与增益范围</strong><ul><li>令额定输入 $V_{\text{in,nom}} &#x3D; 400\text{ V}$ 工作在最佳谐振点 $f_0$（$M_{\text{nom}} \approx 1.0$）：<br>$$n &#x3D; \frac{V_{\text{in,nom}}}{2 (V_o + V_f)} \approx \frac{400}{2 \times 48.5} \approx 4.12 \implies \text{取整数 } n &#x3D; 4$$</li><li>实际额定增益 $M_{\text{nom}} &#x3D; \frac{n \cdot 2 V_o}{V_{\text{in,nom}}} &#x3D; \frac{4 \times 96}{400} &#x3D; 0.96$。</li><li>最低输入 $V_{\text{in,min}} &#x3D; 340\text{ V}$ 所需最大增益：<br>$$M_{\text{req_max}} &#x3D; \frac{4 \times 96}{340} \approx 1.13 \quad (\text{留裕量按 } 1.18 \text{ 校核})$$</li></ul></li><li><strong>Step 2：选定 $L_n$ 与最大品质因数 $Q_{\max}$</strong><ul><li>选取工程甜点 <strong>$L_n &#x3D; 5.0$<strong>。查增益曲线（如本文第一张动图所示），为保证 $M_{\max} \ge 1.25 &gt; 1.18$ 且留足容性区安全距离，</strong>$Q_{\max}$ 应控制在 $0.42$ 左右</strong>。</li></ul></li><li><strong>Step 3：计算等效负载 $R_{\text{ac}}$ 与谐振元件 $L_r, C_r$</strong><ul><li>满载直流负载 $R_L &#x3D; 48 &#x2F; 10 &#x3D; 4.8\ \Omega$，折算原边等效交流电阻：<br>$$R_{\text{ac}} &#x3D; \frac{8 n^2}{\pi^2} R_L &#x3D; \frac{8 \times 16}{\pi^2} \times 4.8 \approx 62.3\ \Omega$$</li><li>谐振电感与谐振电容：<br>$$L_r &#x3D; \frac{Q_{\max} \cdot R_{\text{ac}}}{2\pi f_0} &#x3D; \frac{0.42 \times 62.3}{2\pi \times 100\times 10^3} \approx 41.7\ \mu\text{H}$$<br>$$C_r &#x3D; \frac{1}{(2\pi f_0)^2 L_r} \approx 60.8\ \text{nF} \quad (\text{工程常用 } 2 \text{ 颗 } 30\text{nF}&#x2F;1000\text{V C0G 或薄膜电容并联})$$</li></ul></li><li><strong>Step 4：确定励磁电感 $L_m$</strong><br>$$L_m &#x3D; L_n \cdot L_r &#x3D; 5.0 \times 41.7 \approx 208\ \mu\text{H}$$<br><em>(实战技巧：如果把高频变压器做成<strong>松耦合分槽骨架绕制</strong>，刻意把原边漏感做到 $40\ \mu\text{H}$ 左右，就可以直接省掉一颗外置谐振电感 $L_r$，实现磁性元件二合一！)</em></li><li><strong>Step 5：ZVS 死区验证</strong><ul><li>选用 $650\text{ V}$ CoolMOS（等效时间相关 $C_{\text{oss,tr}} \approx 100\text{ pF}$），设死区时间 $t_{\text{dead}} &#x3D; 250\text{ ns}$：<br>$$L_{m,\max} &#x3D; \frac{t_{\text{dead}}}{8 f_0 C_{\text{oss}}} &#x3D; \frac{250 \times 10^{-9}}{8 \times 100\times 10^3 \times 100\times 10^{-12}} \approx 312\ \mu\text{H}$$</li><li>我们设计的 $L_m &#x3D; 208\ \mu\text{H} &lt; 312\ \mu\text{H}$，<strong>全负载范围稳稳实现 ZVS！</strong></li></ul></li></ol><hr><h2 id="参考资料"><a href="#参考资料" class="headerlink" title="参考资料"></a>参考资料</h2><ol><li><strong>Texas Instruments SLUP263</strong>: Hong Huang, <em>Designing an LLC Resonant Half-Bridge Power Converter</em>（TI Power Supply Design Seminar，FHA 等效建模与参数设计圣经）。</li><li><strong>Infineon AN 2012-09</strong>: <em>Resonant LLC Converter: Operation and Design</em>（ZVS 死区电容充放电约束与同步整流时序说明）。</li><li>本系列上一篇：<a href="https://ljj897.github.io/2026/12/06/power-magnetics-inductor-transformer-design/">开关电源磁性元件实战：电感防饱和、气隙计算与高频变压器设计（AP 法 + 趋肤效应 + 三明治绕法）</a></li></ol>]]></content>
+      
+      
+      <categories>
+          
+          <category> 硬件与电力电子 </category>
+          
+      </categories>
+      
+      
+        <tags>
+            
+            <tag> 数字电源 </tag>
+            
+            <tag> LLC谐振 </tag>
+            
+            <tag> 软开关ZVS </tag>
+            
+            <tag> FHA基波分析 </tag>
+            
+            <tag> 开关电源 </tag>
+            
+        </tags>
+      
+    </entry>
+    
+    
+    
+    <entry>
       <title>开关电源磁性元件实战：电感防饱和、气隙计算与高频变压器设计（AP 法 + 趋肤效应 + 三明治绕法）</title>
       <link href="/2026/12/06/power-magnetics-inductor-transformer-design/"/>
       <url>/2026/12/06/power-magnetics-inductor-transformer-design/</url>
@@ -22,6 +55,8 @@
             
             <tag> 数字电源 </tag>
             
+            <tag> 开关电源 </tag>
+            
             <tag> 磁性元件 </tag>
             
             <tag> 电感设计 </tag>
@@ -29,8 +64,6 @@
             <tag> 高频变压器 </tag>
             
             <tag> AP法 </tag>
-            
-            <tag> 开关电源 </tag>
             
         </tags>
       
@@ -92,9 +125,9 @@
       
         <tags>
             
-            <tag> C2000 </tag>
-            
             <tag> STM32G4 </tag>
+            
+            <tag> C2000 </tag>
             
             <tag> SVPWM </tag>
             
@@ -131,15 +164,15 @@
             
             <tag> 数字电源 </tag>
             
+            <tag> STM32G4 </tag>
+            
+            <tag> C2000 </tag>
+            
             <tag> 双闭环控制 </tag>
             
             <tag> 零极点补偿 </tag>
             
             <tag> 前馈控制 </tag>
-            
-            <tag> C2000 </tag>
-            
-            <tag> STM32G4 </tag>
             
         </tags>
       
@@ -166,13 +199,13 @@
             
             <tag> 数字电源 </tag>
             
+            <tag> LLC谐振 </tag>
+            
             <tag> 电源拓扑 </tag>
             
             <tag> Buck-Boost </tag>
             
             <tag> SEPIC </tag>
-            
-            <tag> LLC谐振 </tag>
             
             <tag> 移相全桥 </tag>
             
@@ -308,13 +341,13 @@
             
             <tag> 数字电源 </tag>
             
-            <tag> C2000 </tag>
-            
-            <tag> STM32G4 </tag>
-            
             <tag> PID控制 </tag>
             
             <tag> 抗积分饱和 </tag>
+            
+            <tag> STM32G4 </tag>
+            
+            <tag> C2000 </tag>
             
         </tags>
       

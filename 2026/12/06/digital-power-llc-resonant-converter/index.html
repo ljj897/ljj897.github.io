@@ -1,0 +1,303 @@
+<!DOCTYPE html><html lang="zh-CN" data-theme="light"><head><meta charset="UTF-8"><meta http-equiv="X-UA-Compatible" content="IE=edge"><meta name="viewport" content="width=device-width, initial-scale=1.0,viewport-fit=cover"><title>数字电源 LLC 谐振变换器实战：FHA 基波分析、增益曲线调参与 ZVS 软开关条件 | 陀飞轮@BLOG</title><meta name="author" content="林俊杰"><meta name="copyright" content="林俊杰"><meta name="format-detection" content="telephone=no"><meta name="theme-color" content="#ffffff"><meta name="description" content="基于 TI SLUP263 深入拆解半桥 LLC 谐振变换器：FHA 基波等效建模、增益曲线随 Q_e 与 L_n 演化规律、三大频率工作区 ZVS&#x2F;ZCS 波形对比，以及 480W (400V→48V) 谐振腔手算闭环。附 2 张原理动图与逐帧拆解。">
+<meta property="og:type" content="article">
+<meta property="og:title" content="数字电源 LLC 谐振变换器实战：FHA 基波分析、增益曲线调参与 ZVS 软开关条件">
+<meta property="og:url" content="https://ljj897.github.io/2026/12/06/digital-power-llc-resonant-converter/index.html">
+<meta property="og:site_name" content="陀飞轮@BLOG">
+<meta property="og:description" content="基于 TI SLUP263 深入拆解半桥 LLC 谐振变换器：FHA 基波等效建模、增益曲线随 Q_e 与 L_n 演化规律、三大频率工作区 ZVS&#x2F;ZCS 波形对比，以及 480W (400V→48V) 谐振腔手算闭环。附 2 张原理动图与逐帧拆解。">
+<meta property="og:locale" content="zh_CN">
+<meta property="og:image" content="https://ljj897.github.io/2026/12/06/digital-power-llc-resonant-converter/gif1_llc_gain_curve.gif">
+<meta property="article:published_time" content="2026-12-06T11:20:00.000Z">
+<meta property="article:modified_time" content="2026-12-06T11:18:26.120Z">
+<meta property="article:author" content="林俊杰">
+<meta property="article:tag" content="数字电源">
+<meta property="article:tag" content="LLC谐振">
+<meta property="article:tag" content="软开关ZVS">
+<meta property="article:tag" content="FHA基波分析">
+<meta property="article:tag" content="开关电源">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:image" content="https://ljj897.github.io/2026/12/06/digital-power-llc-resonant-converter/gif1_llc_gain_curve.gif"><link rel="shortcut icon" href="/images/favicon.ico"><link rel="canonical" href="https://ljj897.github.io/2026/12/06/digital-power-llc-resonant-converter/index.html"><link rel="preconnect" href="//cdn.jsdelivr.net"/><link rel="preconnect" href="//busuanzi.ibruce.info"/><link rel="stylesheet" href="/css/index.css?v=4.13.0"><link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free@6.5.1/css/all.min.css"><link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fancyapps/ui@5.0.33/dist/fancybox/fancybox.min.css" media="print" onload="this.media='all'"><script>const GLOBAL_CONFIG = {
+  root: '/',
+  algolia: undefined,
+  localSearch: {"path":"/search.xml","preload":false,"top_n_per_article":1,"unescape":false,"languages":{"hits_empty":"找不到您查询的内容：${query}","hits_stats":"共找到 ${hits} 篇文章"}},
+  translate: undefined,
+  noticeOutdate: undefined,
+  highlight: {"plugin":"highlight.js","highlightCopy":true,"highlightLang":true,"highlightHeightLimit":false},
+  copy: {
+    success: '复制成功',
+    error: '复制错误',
+    noSupport: '浏览器不支持'
+  },
+  relativeDate: {
+    homepage: false,
+    post: false
+  },
+  runtime: '',
+  dateSuffix: {
+    just: '刚刚',
+    min: '分钟前',
+    hour: '小时前',
+    day: '天前',
+    month: '个月前'
+  },
+  copyright: undefined,
+  lightbox: 'fancybox',
+  Snackbar: undefined,
+  infinitegrid: {
+    js: 'https://cdn.jsdelivr.net/npm/@egjs/infinitegrid@4.11.1/dist/infinitegrid.min.js',
+    buttonText: '加载更多'
+  },
+  isPhotoFigcaption: false,
+  islazyload: false,
+  isAnchor: false,
+  percent: {
+    toc: true,
+    rightside: false,
+  },
+  autoDarkmode: false
+}</script><script id="config-diff">var GLOBAL_CONFIG_SITE = {
+  title: '数字电源 LLC 谐振变换器实战：FHA 基波分析、增益曲线调参与 ZVS 软开关条件',
+  isPost: true,
+  isHome: false,
+  isHighlightShrink: false,
+  isToc: true,
+  postUpdate: '2026-12-06 19:18:26'
+}</script><script>(win=>{
+      win.saveToLocal = {
+        set: (key, value, ttl) => {
+          if (ttl === 0) return
+          const now = Date.now()
+          const expiry = now + ttl * 86400000
+          const item = {
+            value,
+            expiry
+          }
+          localStorage.setItem(key, JSON.stringify(item))
+        },
+      
+        get: key => {
+          const itemStr = localStorage.getItem(key)
+      
+          if (!itemStr) {
+            return undefined
+          }
+          const item = JSON.parse(itemStr)
+          const now = Date.now()
+      
+          if (now > item.expiry) {
+            localStorage.removeItem(key)
+            return undefined
+          }
+          return item.value
+        }
+      }
+    
+      win.getScript = (url, attr = {}) => new Promise((resolve, reject) => {
+        const script = document.createElement('script')
+        script.src = url
+        script.async = true
+        script.onerror = reject
+        script.onload = script.onreadystatechange = function() {
+          const loadState = this.readyState
+          if (loadState && loadState !== 'loaded' && loadState !== 'complete') return
+          script.onload = script.onreadystatechange = null
+          resolve()
+        }
+
+        Object.keys(attr).forEach(key => {
+          script.setAttribute(key, attr[key])
+        })
+
+        document.head.appendChild(script)
+      })
+    
+      win.getCSS = (url, id = false) => new Promise((resolve, reject) => {
+        const link = document.createElement('link')
+        link.rel = 'stylesheet'
+        link.href = url
+        if (id) link.id = id
+        link.onerror = reject
+        link.onload = link.onreadystatechange = function() {
+          const loadState = this.readyState
+          if (loadState && loadState !== 'loaded' && loadState !== 'complete') return
+          link.onload = link.onreadystatechange = null
+          resolve()
+        }
+        document.head.appendChild(link)
+      })
+    
+      win.activateDarkMode = () => {
+        document.documentElement.setAttribute('data-theme', 'dark')
+        if (document.querySelector('meta[name="theme-color"]') !== null) {
+          document.querySelector('meta[name="theme-color"]').setAttribute('content', '#0d0d0d')
+        }
+      }
+      win.activateLightMode = () => {
+        document.documentElement.setAttribute('data-theme', 'light')
+        if (document.querySelector('meta[name="theme-color"]') !== null) {
+          document.querySelector('meta[name="theme-color"]').setAttribute('content', '#ffffff')
+        }
+      }
+      const t = saveToLocal.get('theme')
+    
+        if (t === 'dark') activateDarkMode()
+        else if (t === 'light') activateLightMode()
+      
+      const asideStatus = saveToLocal.get('aside-status')
+      if (asideStatus !== undefined) {
+        if (asideStatus === 'hide') {
+          document.documentElement.classList.add('hide-aside')
+        } else {
+          document.documentElement.classList.remove('hide-aside')
+        }
+      }
+    
+      const detectApple = () => {
+        if(/iPad|iPhone|iPod|Macintosh/.test(navigator.userAgent)){
+          document.documentElement.classList.add('apple')
+        }
+      }
+      detectApple()
+    })(window)</script><link rel="stylesheet" href="/css/mystyle.css"><meta name="generator" content="Hexo 7.3.0"></head><body><div id="sidebar"><div id="menu-mask"></div><div id="sidebar-menus"><div class="avatar-img is-center"><img src="/img/me.png" onerror="onerror=null;src='/img/friend_404.gif'" alt="avatar"/></div><div class="sidebar-site-data site-data is-center"><a href="/archives/"><div class="headline">文章</div><div class="length-num">18</div></a><a href="/tags/"><div class="headline">标签</div><div class="length-num">53</div></a><a href="/categories/"><div class="headline">分类</div><div class="length-num">6</div></a></div><hr class="custom-hr"/><div class="menus_items"><div class="menus_item"><a class="site-page" href="/"><i class="fa-fw fas fa-home"></i><span> 主页</span></a></div><div class="menus_item"><a class="site-page group" href="javascript:void(0);"><span> 博文</span><i class="fas fa-chevron-down"></i></a><ul class="menus_item_child"><li><a class="site-page child" href="/categories/"><i class="fa-fw fa fa-archive"></i><span> 分类</span></a></li><li><a class="site-page child" href="/tags/"><i class="fa-fw fa fa-tags"></i><span> 标签</span></a></li><li><a class="site-page child" href="/archives/"><i class="fa-fw fa fa-folder-open"></i><span> 归档</span></a></li></ul></div><div class="menus_item"><a class="site-page group" href="javascript:void(0);"><span> 生活</span><i class="fas fa-chevron-down"></i></a><ul class="menus_item_child"><li><a class="site-page child" href="/shuoshuo/"><i class="fa-fw fa fa-comments-o"></i><span> 分享</span></a></li><li><a class="site-page child" href="/photos/"><i class="fa-fw fa fa-camera-retro"></i><span> 相册</span></a></li></ul></div><div class="menus_item"><a class="site-page" href="/links/"><i class="fa-fw fa fa-link"></i><span> 友链</span></a></div><div class="menus_item"><a class="site-page" href="/comment/"><i class="fa-fw fa fa-paper-plane"></i><span> 留言板</span></a></div><div class="menus_item"><a class="site-page" href="/about/"><i class="fa-fw fas fa-heart"></i><span> 关于笔者</span></a></div></div></div></div><div class="post" id="body-wrap"><header class="post-bg" id="page-header" style="background-image: url('/2026/12/06/digital-power-llc-resonant-converter/gif1_llc_gain_curve.gif')"><nav id="nav"><span id="blog-info"><a href="/" title="陀飞轮@BLOG"><img class="site-icon" src="/img/logo.png"/><span class="site-name">陀飞轮@BLOG</span></a></span><div id="menus"><div id="search-button"><a class="site-page social-icon search" href="javascript:void(0);"><i class="fas fa-search fa-fw"></i><span> 搜索</span></a></div><div class="menus_items"><div class="menus_item"><a class="site-page" href="/"><i class="fa-fw fas fa-home"></i><span> 主页</span></a></div><div class="menus_item"><a class="site-page group" href="javascript:void(0);"><span> 博文</span><i class="fas fa-chevron-down"></i></a><ul class="menus_item_child"><li><a class="site-page child" href="/categories/"><i class="fa-fw fa fa-archive"></i><span> 分类</span></a></li><li><a class="site-page child" href="/tags/"><i class="fa-fw fa fa-tags"></i><span> 标签</span></a></li><li><a class="site-page child" href="/archives/"><i class="fa-fw fa fa-folder-open"></i><span> 归档</span></a></li></ul></div><div class="menus_item"><a class="site-page group" href="javascript:void(0);"><span> 生活</span><i class="fas fa-chevron-down"></i></a><ul class="menus_item_child"><li><a class="site-page child" href="/shuoshuo/"><i class="fa-fw fa fa-comments-o"></i><span> 分享</span></a></li><li><a class="site-page child" href="/photos/"><i class="fa-fw fa fa-camera-retro"></i><span> 相册</span></a></li></ul></div><div class="menus_item"><a class="site-page" href="/links/"><i class="fa-fw fa fa-link"></i><span> 友链</span></a></div><div class="menus_item"><a class="site-page" href="/comment/"><i class="fa-fw fa fa-paper-plane"></i><span> 留言板</span></a></div><div class="menus_item"><a class="site-page" href="/about/"><i class="fa-fw fas fa-heart"></i><span> 关于笔者</span></a></div></div><div id="toggle-menu"><a class="site-page" href="javascript:void(0);"><i class="fas fa-bars fa-fw"></i></a></div></div></nav><div id="post-info"><h1 class="post-title">数字电源 LLC 谐振变换器实战：FHA 基波分析、增益曲线调参与 ZVS 软开关条件</h1><div id="post-meta"><div class="meta-firstline"><span class="post-meta-date"><i class="far fa-calendar-alt fa-fw post-meta-icon"></i><span class="post-meta-label">发表于</span><time class="post-meta-date-created" datetime="2026-12-06T11:20:00.000Z" title="发表于 2026-12-06 19:20:00">2026-12-06</time><span class="post-meta-separator">|</span><i class="fas fa-history fa-fw post-meta-icon"></i><span class="post-meta-label">更新于</span><time class="post-meta-date-updated" datetime="2026-12-06T11:18:26.120Z" title="更新于 2026-12-06 19:18:26">2026-12-06</time></span><span class="post-meta-categories"><span class="post-meta-separator">|</span><i class="fas fa-inbox fa-fw post-meta-icon"></i><a class="post-meta-categories" href="/categories/%E7%A1%AC%E4%BB%B6%E4%B8%8E%E7%94%B5%E5%8A%9B%E7%94%B5%E5%AD%90/">硬件与电力电子</a></span></div><div class="meta-secondline"><span class="post-meta-separator">|</span><span class="post-meta-pv-cv" id="" data-flag-title="数字电源 LLC 谐振变换器实战：FHA 基波分析、增益曲线调参与 ZVS 软开关条件"><i class="far fa-eye fa-fw post-meta-icon"></i><span class="post-meta-label">阅读量:</span><span id="busuanzi_value_page_pv"><i class="fa-solid fa-spinner fa-spin"></i></span></span></div></div></div></header><main class="layout" id="content-inner"><div id="post"><article class="post-content" id="article-container"><p>在服务器电源、光伏储能变流器、车载充电机（OBC）等中高功率隔离电源中，<strong>LLC 谐振变换器</strong>几乎是当之无愧的效率王者（整机效率轻松冲上 $96%\sim 97.5%$）。</p>
+<p>相比传统的硬开关移相全桥或反激拓扑，LLC 仅靠 <strong>PFM（脉冲频率调制）</strong> 就能同时实现：</p>
+<ol>
+<li><strong>原边 MOSFET 全负载范围 ZVS（零电压开通）</strong>，彻底消除容性开通损耗与 $C_{\text{oss}}$ 放电尖峰；</li>
+<li><strong>副边整流管在 $f_{\text{sw}} \le f_0$ 时自然实现 ZCS（零电流关断）</strong>，几乎彻底消除二极管反向恢复损耗；</li>
+<li>原边开关管电压应力被天然钳位在母线电压 $V_{\text{in}}$，无硬开关寄生尖峰。</li>
+</ol>
+<p>但 LLC 的调参门槛也远高于普通 PWM 电源：<strong>电感比 $L_n$ 取多大？$Q_e$ 超标为什么会掉进容性区炸管？死区时间 $t_{\text{dead}}$ 和励磁电感 $L_m$ 怎么互相制约？</strong> 本文参考 <strong>TI 经典应用笔记 SLUP263（<em>Designing an LLC Resonant Half-Bridge Power Converter</em>）</strong>，用 <strong>2 张动态机理图 + 3 张工程解析图</strong>，带你一次性吃透 LLC 谐振腔设计闭环。</p>
+<hr>
+<h2 id="一、FHA-基波近似：把非线性开关网络变成线性交流电路"><a href="#一、FHA-基波近似：把非线性开关网络变成线性交流电路" class="headerlink" title="一、FHA 基波近似：把非线性开关网络变成线性交流电路"></a>一、FHA 基波近似：把非线性开关网络变成线性交流电路</h2><p>半桥开关管 $Q_1&#x2F;Q_2$ 以 $50%$ 占空比互补导通，在谐振腔输入端产生幅值为 $0\sim V_{\text{in}}$ 的方波电压；副边整流桥则将非正弦电流钳位并输送给直流输出电容 $C_o$ 与负载 $R_L$。</p>
+<p>直接用时域微分方程求解非常繁琐，工程上标准做法是 <strong>FHA（First Harmonic Approximation，基波近似法）</strong>：忽略高次谐波，只保留开关频率 $f_{\text{sw}}$ 处的基波分量。</p>
+<p><img src="/2026/12/06/digital-power-llc-resonant-converter/fig3_fha_equivalent_circuit.png" alt="LLC 半桥拓扑与 FHA 等效电路"></p>
+<p>根据 TI <code>SLUP263</code> 推导，副边全波整流及直流负载 $R_L &#x3D; V_o &#x2F; I_o$ 折算到变压器原边（匝比 $n &#x3D; N_p &#x2F; N_s$）后的<strong>等效交流负载电阻 $R_{\text{ac}}$</strong> 为：<br>$$R_{\text{ac}} &#x3D; \frac{8 n^2}{\pi^2} R_L \approx 0.81, n^2 R_L$$</p>
+<p>由此定义描述 LLC 谐振腔的三个核心归一化无量纲参数：</p>
+<ol>
+<li>**串联谐振频率 $f_0$ 与归一化频率 $f_n$**：<br>$$f_0 &#x3D; \frac{1}{2\pi \sqrt{L_r C_r}}, \qquad f_n &#x3D; \frac{f_{\text{sw}}}{f_0}$$</li>
+<li>**电感比 $L_n$**（决定最高升压能力与励磁环流）：<br>$$L_n &#x3D; \frac{L_m}{L_r}$$</li>
+<li>**品质因数 $Q_e$**（正比于负载电流，重载时 $Q_e$ 增大）：<br>$$Q_e &#x3D; \frac{\sqrt{L_r &#x2F; C_r}}{R_{\text{ac}}} &#x3D; \frac{\omega_0 L_r}{R_{\text{ac}}}$$</li>
+</ol>
+<p>于是，谐振腔的归一化直流电压增益 $M_g$ 可写成经典的 <strong>FHA 增益公式</strong>：<br>$$M_g(f_n, L_n, Q_e) &#x3D; \frac{L_n f_n^2}{\sqrt{\left[(L_n + 1) f_n^2 - 1\right]^2 + \left[f_n (f_n^2 - 1) Q_e L_n\right]^2}}$$</p>
+<hr>
+<h2 id="二、FHA-增益曲线调参：为什么重载会掉进“容性炸管区”？"><a href="#二、FHA-增益曲线调参：为什么重载会掉进“容性炸管区”？" class="headerlink" title="二、FHA 增益曲线调参：为什么重载会掉进“容性炸管区”？"></a>二、FHA 增益曲线调参：为什么重载会掉进“容性炸管区”？</h2><p>理解上面这条公式，最好的方式不是死记分母，而是盯着下面这张动态演化图看清<strong>“负载 $Q_e$、电感比 $L_n$ 与 ZVS 边界”</strong>三者如何博弈。</p>
+<p><img src="/2026/12/06/digital-power-llc-resonant-converter/gif1_llc_gain_curve.gif" alt="LLC 增益曲线随负载 Q_e 动态演化"></p>
+<h3 id="动图动态拆解：它在怎么变？为什么这样变？"><a href="#动图动态拆解：它在怎么变？为什么这样变？" class="headerlink" title="动图动态拆解：它在怎么变？为什么这样变？"></a>动图动态拆解：它在怎么变？为什么这样变？</h3><ol>
+<li><strong>左图（增益曲线随负载 $Q_e$ 的塌陷与工作点左移）</strong>：<ul>
+<li>当 $f_n &#x3D; 1.0$（即 $f_{\text{sw}} &#x3D; f_0$）时，公式中 $(f_n^2 - 1) &#x3D; 0$，分母虚部直接归零，无论负载 $Q_e$ 多大，**增益永远恒等于 $1.0$**——所有不同负载的曲线都在 $(1.0, 1.0)$ 这个神奇的“不动点”交汇！</li>
+<li>当输入电压跌落（例如保持时间测试时 $V_{\text{in}}$ 降到最低），控制器需要抬高增益（例如图中虚线 $M_{\text{target}} &#x3D; 1.15$）来稳住输出电压，必须<strong>降频向左移动</strong>（$f_n &lt; 1$）。</li>
+<li>随着负载加重（$Q_e$ 从 $0.15$ 升至 $0.85$），谐振腔阻尼变大，<strong>曲线的峰值增益 $M_{\max}$ 不断被压低</strong>！当 $Q_e$ 过大（例如 $Q_e &gt; 0.65$）时，整条曲线的最高峰甚至够不到目标增益 $1.15$，工作点撞上左侧红线标记的 <strong>ZVS 感性&#x2F;容性边界</strong>。</li>
+</ul>
+</li>
+<li><strong>右图（输入阻抗相位角 $\angle Z_{\text{in}}$ 判据）</strong>：<ul>
+<li>想要实现原边 MOSFET 的 ZVS，谐振腔输入阻抗必须呈<strong>感性</strong>（电流滞后于电压，即 $\angle Z_{\text{in}} &gt; 0^\circ$）。</li>
+<li>一旦工作点越过峰值点滑入左侧<strong>容性区</strong>（$\angle Z_{\text{in}} &lt; 0^\circ$），电流超前电压，不仅 ZVS 彻底丢失，还会导致互补 MOSFET 强行开通时，对面管子的体二极管正处于反向恢复期——<strong>极高的 $di&#x2F;dt$ 反向恢复电流尖峰会在几微秒内直接炸管！</strong></li>
+<li><strong>工程铁律</strong>：设计满载最大 $Q_{\max}$ 时，所选 $L_n$ 对应的峰值增益 $M_{\max}$ 必须至少比最低输入所需增益 $M_{\text{req_max}}$ 高出 <strong>$10% \sim 15%$ 安全裕量</strong>，把工作点牢牢锁在感性安全区内。</li>
+</ul>
+</li>
+</ol>
+<hr>
+<h2 id="三、LLC-三大频率工作区时域波形与-ZVS-ZCS-物理过程"><a href="#三、LLC-三大频率工作区时域波形与-ZVS-ZCS-物理过程" class="headerlink" title="三、LLC 三大频率工作区时域波形与 ZVS&#x2F;ZCS 物理过程"></a>三、LLC 三大频率工作区时域波形与 ZVS&#x2F;ZCS 物理过程</h2><p>在实际开关周期内，原边谐振电流 $i_r(t)$ 与变压器励磁电流 $i_m(t)$ 各自扮演截然不同的角色：</p>
+<ul>
+<li><strong>$i_m(t)$ 不向副边传输能量</strong>，只负责在开关死区 $t_{\text{dead}}$ 内抽走 MOSFET 结电容 $C_{\text{oss}}$ 的电荷，<strong>创造 ZVS 条件</strong>；</li>
+<li><strong>两者之差 $i_{\text{sec}}&#x2F;n &#x3D; i_r(t) - i_m(t)$ 才是真正流向副边给负载供电的电流</strong>！</li>
+</ul>
+<p><img src="/2026/12/06/digital-power-llc-resonant-converter/gif2_llc_zvs_modes.gif" alt="LLC 三大工作区时域波形动态切换"></p>
+<h3 id="动图动态拆解：它在怎么变？为什么这样变？-1"><a href="#动图动态拆解：它在怎么变？为什么这样变？-1" class="headerlink" title="动图动态拆解：它在怎么变？为什么这样变？"></a>动图动态拆解：它在怎么变？为什么这样变？</h3><ol>
+<li><strong>工况 1：$f_{\text{sw}} &lt; f_0$（动图前半段，如 $f_n &#x3D; 0.74$，降频升压区）</strong>：<ul>
+<li>由于开关周期 $T_{\text{sw}}$ 长于谐振周期 $T_0$，半个开关周期还没结束，串联谐振半波就已经提前走完，**$i_r(t)$ 降回与 $i_m(t)$ 相等**（图中绿色阴影面积归零）。</li>
+<li>此时副边电流自然归零，整流二极管（或同步整流管）实现了完美的 <strong>ZCS 零电流关断</strong>，零反向恢复损耗！</li>
+<li>在剩下的半周期里，$i_r(t) &#x3D; i_m(t)$ 维持恒定，并在死区到来时以充沛的电流将待开通管 $V_{\text{ds}}$ 抽放到 $0\text{ V}$，随后 $V_{\text{gs}}$ 才拉高，达成 <strong>原边 ZVS + 副边 ZCS 双软开关</strong>。</li>
+</ul>
+</li>
+<li><strong>工况 2：$f_{\text{sw}} &#x3D; f_0$（动图中段，$f_n &#x3D; 1.00$，额定最佳甜点）</strong>：<ul>
+<li>谐振半波刚好占满整个半周期，$i_r(t)$ 呈现极其光滑的纯正弦波，峰值电流与有效值电流比最小、环流损耗最低，这是额定输入电压下效率最高的黄金工作点。</li>
+</ul>
+</li>
+<li><strong>工况 3：$f_{\text{sw}} &gt; f_0$（动图后半段，如 $f_n &#x3D; 1.30$，升频降压区）</strong>：<ul>
+<li>半个开关周期提前结束，谐振电流还来不及回落到 $i_m$ 就被强行换流切断，图中箭头所指位置<strong>副边整流管发生硬关断</strong>，引发较大的关断损耗与电压振铃（因此通常不建议在重载下长期运行于远高于 $f_0$ 的区域）。</li>
+</ul>
+</li>
+</ol>
+<hr>
+<h2 id="四、ZVS-死区校核与电感比-L-n-的工程折中"><a href="#四、ZVS-死区校核与电感比-L-n-的工程折中" class="headerlink" title="四、ZVS 死区校核与电感比 $L_n$ 的工程折中"></a>四、ZVS 死区校核与电感比 $L_n$ 的工程折中</h2><p>很多新手按 FHA 算出了极漂亮的增益曲线，打板测试却发现<strong>轻载时 MOS 管发烫甚至失去 ZVS</strong>，根源几乎都出在下面两个隐蔽约束上：</p>
+<p><img src="/2026/12/06/digital-power-llc-resonant-converter/fig4_zvs_deadtime_region.png" alt="ZVS 死区条件与电感比 L_n 折中"></p>
+<ol>
+<li><strong>死区时间放电判据（如左图）</strong>：<br>原边要实现 ZVS，励磁电流峰值 $I_{m,\text{pk}} &#x3D; \frac{n V_o}{4 L_m f_0}$ 必须在死区时间 $t_{\text{dead}}$ 内，把两个半桥开关管等效输出电容 $2 C_{\text{oss,eq}}$ 的电压从 $V_{\text{in}}$ 抽放至 $0\text{ V}$（考虑能量与电荷平衡，即 $I_{m,\text{pk}} \cdot t_{\text{dead}} \ge 2 C_{\text{oss,eq}} V_{\text{in}}$）。<br>化简后可得<strong>励磁电感 $L_m$ 的硬上限公式</strong>（以 $V_{\text{in}} \approx 2 n V_o$ 计）：<br>$$L_m \le \frac{t_{\text{dead}}}{16 , f_0 , C_{\text{oss,eq}}}$$<br><em>(工程上常按 $2\times$ 裕量保守估算，即 $L_m \le \frac{t_{\text{dead}}}{8 f_0 C_{\text{oss}}}$；若实测 $V_{\text{ds}}$ 在死区结束时还没降到零，就必须*<em>减小 $L_m$</em></em> 或<strong>适度拉长 $t_{\text{dead}}$</strong>)。*</li>
+<li><strong>电感比 $L_n &#x3D; L_m &#x2F; L_r$ 的黄金甜点（如右图）</strong>：<ul>
+<li><strong>$L_n$ 越小</strong>（例如 $2.5 \sim 3.5$）：低压峰值增益越高，宽输入范围适应性极强，且 $I_m$ 大极易满足 ZVS；但<strong>代价是额定工况下原边环流太大，导通损耗急剧上升</strong>。</li>
+<li><strong>$L_n$ 越大</strong>（例如 $8 \sim 10$）：环流极小、额定效率高，但几乎没有升压能力，稍微掉电就会跌出 ZVS 安全区。</li>
+<li><strong>工程共识</strong>：常规 AC&#x2F;DC 后端（带 PFC 母线 $380\sim 410\text{ V}$）一般将 <strong>$L_n$ 选在 $4.5 \sim 6.5$ 之间</strong>。</li>
+</ul>
+</li>
+</ol>
+<hr>
+<h2 id="五、480W-400V-→-48V-10A-半桥-LLC-谐振腔-5-步手算闭环"><a href="#五、480W-400V-→-48V-10A-半桥-LLC-谐振腔-5-步手算闭环" class="headerlink" title="五、480W (400V → 48V &#x2F; 10A) 半桥 LLC 谐振腔 5 步手算闭环"></a>五、480W (400V → 48V &#x2F; 10A) 半桥 LLC 谐振腔 5 步手算闭环</h2><p>结合上一篇讲过的高频变压器设计，我们以一款标准的 <strong>480W 通信&#x2F;储能辅助电源（$V_{\text{in}} &#x3D; 340\sim 410\text{ VDC}$，额定 $400\text{ V}$，输出 $48\text{ V} &#x2F; 10\text{ A}$，$f_0 &#x3D; 100\text{ kHz}$）</strong> 为例，走一遍 TI <code>SLUP263</code> 标准设计流程：</p>
+<p><img src="/2026/12/06/digital-power-llc-resonant-converter/fig5_llc_design_flow.png" alt="480W LLC 谐振腔 5 步设计闭环"></p>
+<ol>
+<li><strong>Step 1：确定变压器匝比 $n$ 与增益范围</strong><ul>
+<li>令额定输入 $V_{\text{in,nom}} &#x3D; 400\text{ V}$ 工作在最佳谐振点 $f_0$（$M_{\text{nom}} \approx 1.0$）：<br>$$n &#x3D; \frac{V_{\text{in,nom}}}{2 (V_o + V_f)} \approx \frac{400}{2 \times 48.5} \approx 4.12 \implies \text{取整数 } n &#x3D; 4$$</li>
+<li>实际额定增益 $M_{\text{nom}} &#x3D; \frac{n \cdot 2 V_o}{V_{\text{in,nom}}} &#x3D; \frac{4 \times 96}{400} &#x3D; 0.96$。</li>
+<li>最低输入 $V_{\text{in,min}} &#x3D; 340\text{ V}$ 所需最大增益：<br>$$M_{\text{req_max}} &#x3D; \frac{4 \times 96}{340} \approx 1.13 \quad (\text{留裕量按 } 1.18 \text{ 校核})$$</li>
+</ul>
+</li>
+<li><strong>Step 2：选定 $L_n$ 与最大品质因数 $Q_{\max}$</strong><ul>
+<li>选取工程甜点 <strong>$L_n &#x3D; 5.0$<strong>。查增益曲线（如本文第一张动图所示），为保证 $M_{\max} \ge 1.25 &gt; 1.18$ 且留足容性区安全距离，</strong>$Q_{\max}$ 应控制在 $0.42$ 左右</strong>。</li>
+</ul>
+</li>
+<li><strong>Step 3：计算等效负载 $R_{\text{ac}}$ 与谐振元件 $L_r, C_r$</strong><ul>
+<li>满载直流负载 $R_L &#x3D; 48 &#x2F; 10 &#x3D; 4.8\ \Omega$，折算原边等效交流电阻：<br>$$R_{\text{ac}} &#x3D; \frac{8 n^2}{\pi^2} R_L &#x3D; \frac{8 \times 16}{\pi^2} \times 4.8 \approx 62.3\ \Omega$$</li>
+<li>谐振电感与谐振电容：<br>$$L_r &#x3D; \frac{Q_{\max} \cdot R_{\text{ac}}}{2\pi f_0} &#x3D; \frac{0.42 \times 62.3}{2\pi \times 100\times 10^3} \approx 41.7\ \mu\text{H}$$<br>$$C_r &#x3D; \frac{1}{(2\pi f_0)^2 L_r} \approx 60.8\ \text{nF} \quad (\text{工程常用 } 2 \text{ 颗 } 30\text{nF}&#x2F;1000\text{V C0G 或薄膜电容并联})$$</li>
+</ul>
+</li>
+<li><strong>Step 4：确定励磁电感 $L_m$</strong><br>$$L_m &#x3D; L_n \cdot L_r &#x3D; 5.0 \times 41.7 \approx 208\ \mu\text{H}$$<br><em>(实战技巧：如果把高频变压器做成<strong>松耦合分槽骨架绕制</strong>，刻意把原边漏感做到 $40\ \mu\text{H}$ 左右，就可以直接省掉一颗外置谐振电感 $L_r$，实现磁性元件二合一！)</em></li>
+<li><strong>Step 5：ZVS 死区验证</strong><ul>
+<li>选用 $650\text{ V}$ CoolMOS（等效时间相关 $C_{\text{oss,tr}} \approx 100\text{ pF}$），设死区时间 $t_{\text{dead}} &#x3D; 250\text{ ns}$：<br>$$L_{m,\max} &#x3D; \frac{t_{\text{dead}}}{8 f_0 C_{\text{oss}}} &#x3D; \frac{250 \times 10^{-9}}{8 \times 100\times 10^3 \times 100\times 10^{-12}} \approx 312\ \mu\text{H}$$</li>
+<li>我们设计的 $L_m &#x3D; 208\ \mu\text{H} &lt; 312\ \mu\text{H}$，<strong>全负载范围稳稳实现 ZVS！</strong></li>
+</ul>
+</li>
+</ol>
+<hr>
+<h2 id="参考资料"><a href="#参考资料" class="headerlink" title="参考资料"></a>参考资料</h2><ol>
+<li><strong>Texas Instruments SLUP263</strong>: Hong Huang, <em>Designing an LLC Resonant Half-Bridge Power Converter</em>（TI Power Supply Design Seminar，FHA 等效建模与参数设计圣经）。</li>
+<li><strong>Infineon AN 2012-09</strong>: <em>Resonant LLC Converter: Operation and Design</em>（ZVS 死区电容充放电约束与同步整流时序说明）。</li>
+<li>本系列上一篇：<a href="https://ljj897.github.io/2026/12/06/power-magnetics-inductor-transformer-design/">开关电源磁性元件实战：电感防饱和、气隙计算与高频变压器设计（AP 法 + 趋肤效应 + 三明治绕法）</a></li>
+</ol>
+</article><div class="post-copyright"><div class="post-copyright__author"><span class="post-copyright-meta"><i class="fas fa-circle-user fa-fw"></i>文章作者: </span><span class="post-copyright-info"><a href="https://ljj897.github.io">林俊杰</a></span></div><div class="post-copyright__type"><span class="post-copyright-meta"><i class="fas fa-square-arrow-up-right fa-fw"></i>文章链接: </span><span class="post-copyright-info"><a href="https://ljj897.github.io/2026/12/06/digital-power-llc-resonant-converter/">https://ljj897.github.io/2026/12/06/digital-power-llc-resonant-converter/</a></span></div><div class="post-copyright__notice"><span class="post-copyright-meta"><i class="fas fa-circle-exclamation fa-fw"></i>版权声明: </span><span class="post-copyright-info">本博客所有文章除特别声明外，均采用 <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/" target="_blank">CC BY-NC-SA 4.0</a> 许可协议。转载请注明来自 <a href="https://ljj897.github.io" target="_blank">陀飞轮@BLOG</a>！</span></div></div><div class="tag_share"><div class="post-meta__tag-list"><a class="post-meta__tags" href="/tags/%E6%95%B0%E5%AD%97%E7%94%B5%E6%BA%90/">数字电源</a><a class="post-meta__tags" href="/tags/LLC%E8%B0%90%E6%8C%AF/">LLC谐振</a><a class="post-meta__tags" href="/tags/%E8%BD%AF%E5%BC%80%E5%85%B3ZVS/">软开关ZVS</a><a class="post-meta__tags" href="/tags/FHA%E5%9F%BA%E6%B3%A2%E5%88%86%E6%9E%90/">FHA基波分析</a><a class="post-meta__tags" href="/tags/%E5%BC%80%E5%85%B3%E7%94%B5%E6%BA%90/">开关电源</a></div><div class="post_share"><div class="social-share" data-image="/2026/12/06/digital-power-llc-resonant-converter/gif1_llc_gain_curve.gif" data-sites="facebook,twitter,wechat,weibo,qq"></div><link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/butterfly-extsrc@1.1.3/sharejs/dist/css/share.min.css" media="print" onload="this.media='all'"><script src="https://cdn.jsdelivr.net/npm/butterfly-extsrc@1.1.3/sharejs/dist/js/social-share.min.js" defer></script></div></div><nav class="pagination-post" id="pagination"><div class="next-post pull-full"><a href="/2026/12/06/power-magnetics-inductor-transformer-design/" title="开关电源磁性元件实战：电感防饱和、气隙计算与高频变压器设计（AP 法 + 趋肤效应 + 三明治绕法）"><img class="cover" src="/2026/12/06/power-magnetics-inductor-transformer-design/gif1_bh_saturation.gif" onerror="onerror=null;src='/img/404.jpg'" alt="cover of next post"><div class="pagination-info"><div class="label">下一篇</div><div class="next_info">开关电源磁性元件实战：电感防饱和、气隙计算与高频变压器设计（AP 法 + 趋肤效应 + 三明治绕法）</div></div></a></div></nav><div class="relatedPosts"><div class="headline"><i class="fas fa-thumbs-up fa-fw"></i><span>相关推荐</span></div><div class="relatedPosts-list"><div><a href="/2026/12/06/power-magnetics-inductor-transformer-design/" title="开关电源磁性元件实战：电感防饱和、气隙计算与高频变压器设计（AP 法 + 趋肤效应 + 三明治绕法）"><img class="cover" src="/2026/12/06/power-magnetics-inductor-transformer-design/gif1_bh_saturation.gif" alt="cover"><div class="content is-center"><div class="date"><i class="far fa-calendar-alt fa-fw"></i> 2026-12-06</div><div class="title">开关电源磁性元件实战：电感防饱和、气隙计算与高频变压器设计（AP 法 + 趋肤效应 + 三明治绕法）</div></div></a></div><div><a href="/2026/12/02/power-topologies-advanced-animated/" title="经典电源拓扑全图鉴（下）：从升降压、正激推挽到 LLC 与图腾柱 PFC（附 16 组 MOS 开关动态能量流 GIF）"><img class="cover" src="/2026/12/02/power-topologies-advanced-animated/gif14_llc.gif" alt="cover"><div class="content is-center"><div class="date"><i class="far fa-calendar-alt fa-fw"></i> 2026-12-02</div><div class="title">经典电源拓扑全图鉴（下）：从升降压、正激推挽到 LLC 与图腾柱 PFC（附 16 组 MOS 开关动态能量流 GIF）</div></div></a></div><div><a href="/2026/11/29/digital-power-anti-windup-pid/" title="数字电源控制基石：抗积分饱和 PID 与位置&#x2F;增量式算法深度对比（附 C 语言精华实现）"><img class="cover" src="/2026/11/29/digital-power-anti-windup-pid/fig4_antiwindup_sim.png" alt="cover"><div class="content is-center"><div class="date"><i class="far fa-calendar-alt fa-fw"></i> 2026-11-29</div><div class="title">数字电源控制基石：抗积分饱和 PID 与位置&#x2F;增量式算法深度对比（附 C 语言精华实现）</div></div></a></div><div><a href="/2026/12/03/digital-power-dual-loop-control/" title="数字电源双闭环控制全解：电压外环 + 电流内环、Type II&#x2F;III 零极点补偿与前馈解耦（附 C 语言 ISR 实战）"><img class="cover" src="/2026/12/03/digital-power-dual-loop-control/fig4_bode_type2_type3.png" alt="cover"><div class="content is-center"><div class="date"><i class="far fa-calendar-alt fa-fw"></i> 2026-12-03</div><div class="title">数字电源双闭环控制全解：电压外环 + 电流内环、Type II&#x2F;III 零极点补偿与前馈解耦（附 C 语言 ISR 实战）</div></div></a></div><div><a href="/2026/11/30/digital-power-sogi-pll/" title="单相锁相环 SOGI-PLL 原理与 C 语言离散化：为什么电网畸变时过零检测会彻底失效？"><img class="cover" src="/2026/11/30/digital-power-sogi-pll/fig4_pll_sim_comparison.png" alt="cover"><div class="content is-center"><div class="date"><i class="far fa-calendar-alt fa-fw"></i> 2026-11-30</div><div class="title">单相锁相环 SOGI-PLL 原理与 C 语言离散化：为什么电网畸变时过零检测会彻底失效？</div></div></a></div><div><a href="/2026/12/02/inverter-topologies-guide/" title="光储逆变器主流拓扑全解：H4&#x2F;H5&#x2F;HERIC&#x2F;H6 与两电平&#x2F;NPC&#x2F;T型三电平结构、原理与优缺点深度对比"><img class="cover" src="/2026/12/02/inverter-topologies-guide/fig4_2l_vs_npc_vs_tnpc.png" alt="cover"><div class="content is-center"><div class="date"><i class="far fa-calendar-alt fa-fw"></i> 2026-12-02</div><div class="title">光储逆变器主流拓扑全解：H4&#x2F;H5&#x2F;HERIC&#x2F;H6 与两电平&#x2F;NPC&#x2F;T型三电平结构、原理与优缺点深度对比</div></div></a></div></div></div></div><div class="aside-content" id="aside-content"><div class="card-widget card-info"><div class="is-center"><div class="avatar-img"><img src="/img/me.png" onerror="this.onerror=null;this.src='/img/friend_404.gif'" alt="avatar"/></div><div class="author-info__name">林俊杰</div><div class="author-info__description">carpe diem</div></div><div class="card-info-data site-data is-center"><a href="/archives/"><div class="headline">文章</div><div class="length-num">18</div></a><a href="/tags/"><div class="headline">标签</div><div class="length-num">53</div></a><a href="/categories/"><div class="headline">分类</div><div class="length-num">6</div></a></div><a id="card-info-btn" target="_blank" rel="noopener" href="https://github.com/ljj897"><i class="fab fa-github"></i><span>Follow Me</span></a><div class="card-info-social-icons is-center"><a class="social-icon" href="https://github.com/" target="_blank" title="Github"><i class="fab fa-github"></i></a><a class="social-icon" href="https://blog.csdn.net/" target="_blank" title="CSDN"><i class="fa fa-book-open"></i></a><a class="social-icon" href="mailto:1543388061@qq.com" target="_blank" title="Email"><i class="fas fa-envelope-open-text"></i></a></div></div><div class="card-widget card-announcement"><div class="item-headline"><i class="fas fa-bullhorn fa-shake"></i><span>公告</span></div><div class="announcement_content">This is my Blog</div></div><div class="sticky_layout"><div class="card-widget" id="card-toc"><div class="item-headline"><i class="fas fa-stream"></i><span>目录</span><span class="toc-percentage"></span></div><div class="toc-content"><ol class="toc"><li class="toc-item toc-level-2"><a class="toc-link" href="#%E4%B8%80%E3%80%81FHA-%E5%9F%BA%E6%B3%A2%E8%BF%91%E4%BC%BC%EF%BC%9A%E6%8A%8A%E9%9D%9E%E7%BA%BF%E6%80%A7%E5%BC%80%E5%85%B3%E7%BD%91%E7%BB%9C%E5%8F%98%E6%88%90%E7%BA%BF%E6%80%A7%E4%BA%A4%E6%B5%81%E7%94%B5%E8%B7%AF"><span class="toc-number">1.</span> <span class="toc-text">一、FHA 基波近似：把非线性开关网络变成线性交流电路</span></a></li><li class="toc-item toc-level-2"><a class="toc-link" href="#%E4%BA%8C%E3%80%81FHA-%E5%A2%9E%E7%9B%8A%E6%9B%B2%E7%BA%BF%E8%B0%83%E5%8F%82%EF%BC%9A%E4%B8%BA%E4%BB%80%E4%B9%88%E9%87%8D%E8%BD%BD%E4%BC%9A%E6%8E%89%E8%BF%9B%E2%80%9C%E5%AE%B9%E6%80%A7%E7%82%B8%E7%AE%A1%E5%8C%BA%E2%80%9D%EF%BC%9F"><span class="toc-number">2.</span> <span class="toc-text">二、FHA 增益曲线调参：为什么重载会掉进“容性炸管区”？</span></a><ol class="toc-child"><li class="toc-item toc-level-3"><a class="toc-link" href="#%E5%8A%A8%E5%9B%BE%E5%8A%A8%E6%80%81%E6%8B%86%E8%A7%A3%EF%BC%9A%E5%AE%83%E5%9C%A8%E6%80%8E%E4%B9%88%E5%8F%98%EF%BC%9F%E4%B8%BA%E4%BB%80%E4%B9%88%E8%BF%99%E6%A0%B7%E5%8F%98%EF%BC%9F"><span class="toc-number">2.1.</span> <span class="toc-text">动图动态拆解：它在怎么变？为什么这样变？</span></a></li></ol></li><li class="toc-item toc-level-2"><a class="toc-link" href="#%E4%B8%89%E3%80%81LLC-%E4%B8%89%E5%A4%A7%E9%A2%91%E7%8E%87%E5%B7%A5%E4%BD%9C%E5%8C%BA%E6%97%B6%E5%9F%9F%E6%B3%A2%E5%BD%A2%E4%B8%8E-ZVS-ZCS-%E7%89%A9%E7%90%86%E8%BF%87%E7%A8%8B"><span class="toc-number">3.</span> <span class="toc-text">三、LLC 三大频率工作区时域波形与 ZVS&#x2F;ZCS 物理过程</span></a><ol class="toc-child"><li class="toc-item toc-level-3"><a class="toc-link" href="#%E5%8A%A8%E5%9B%BE%E5%8A%A8%E6%80%81%E6%8B%86%E8%A7%A3%EF%BC%9A%E5%AE%83%E5%9C%A8%E6%80%8E%E4%B9%88%E5%8F%98%EF%BC%9F%E4%B8%BA%E4%BB%80%E4%B9%88%E8%BF%99%E6%A0%B7%E5%8F%98%EF%BC%9F-1"><span class="toc-number">3.1.</span> <span class="toc-text">动图动态拆解：它在怎么变？为什么这样变？</span></a></li></ol></li><li class="toc-item toc-level-2"><a class="toc-link" href="#%E5%9B%9B%E3%80%81ZVS-%E6%AD%BB%E5%8C%BA%E6%A0%A1%E6%A0%B8%E4%B8%8E%E7%94%B5%E6%84%9F%E6%AF%94-L-n-%E7%9A%84%E5%B7%A5%E7%A8%8B%E6%8A%98%E4%B8%AD"><span class="toc-number">4.</span> <span class="toc-text">四、ZVS 死区校核与电感比 $L_n$ 的工程折中</span></a></li><li class="toc-item toc-level-2"><a class="toc-link" href="#%E4%BA%94%E3%80%81480W-400V-%E2%86%92-48V-10A-%E5%8D%8A%E6%A1%A5-LLC-%E8%B0%90%E6%8C%AF%E8%85%94-5-%E6%AD%A5%E6%89%8B%E7%AE%97%E9%97%AD%E7%8E%AF"><span class="toc-number">5.</span> <span class="toc-text">五、480W (400V → 48V &#x2F; 10A) 半桥 LLC 谐振腔 5 步手算闭环</span></a></li><li class="toc-item toc-level-2"><a class="toc-link" href="#%E5%8F%82%E8%80%83%E8%B5%84%E6%96%99"><span class="toc-number">6.</span> <span class="toc-text">参考资料</span></a></li></ol></div></div><div class="card-widget card-recent-post"><div class="item-headline"><i class="fas fa-history"></i><span>最新文章</span></div><div class="aside-list"><div class="aside-list-item"><a class="thumbnail" href="/2026/12/06/digital-power-llc-resonant-converter/" title="数字电源 LLC 谐振变换器实战：FHA 基波分析、增益曲线调参与 ZVS 软开关条件"><img src="/2026/12/06/digital-power-llc-resonant-converter/gif1_llc_gain_curve.gif" onerror="this.onerror=null;this.src='/img/404.jpg'" alt="数字电源 LLC 谐振变换器实战：FHA 基波分析、增益曲线调参与 ZVS 软开关条件"/></a><div class="content"><a class="title" href="/2026/12/06/digital-power-llc-resonant-converter/" title="数字电源 LLC 谐振变换器实战：FHA 基波分析、增益曲线调参与 ZVS 软开关条件">数字电源 LLC 谐振变换器实战：FHA 基波分析、增益曲线调参与 ZVS 软开关条件</a><time datetime="2026-12-06T11:20:00.000Z" title="发表于 2026-12-06 19:20:00">2026-12-06</time></div></div><div class="aside-list-item"><a class="thumbnail" href="/2026/12/06/power-magnetics-inductor-transformer-design/" title="开关电源磁性元件实战：电感防饱和、气隙计算与高频变压器设计（AP 法 + 趋肤效应 + 三明治绕法）"><img src="/2026/12/06/power-magnetics-inductor-transformer-design/gif1_bh_saturation.gif" onerror="this.onerror=null;this.src='/img/404.jpg'" alt="开关电源磁性元件实战：电感防饱和、气隙计算与高频变压器设计（AP 法 + 趋肤效应 + 三明治绕法）"/></a><div class="content"><a class="title" href="/2026/12/06/power-magnetics-inductor-transformer-design/" title="开关电源磁性元件实战：电感防饱和、气隙计算与高频变压器设计（AP 法 + 趋肤效应 + 三明治绕法）">开关电源磁性元件实战：电感防饱和、气隙计算与高频变压器设计（AP 法 + 趋肤效应 + 三明治绕法）</a><time datetime="2026-12-06T04:45:00.000Z" title="发表于 2026-12-06 12:45:00">2026-12-06</time></div></div><div class="aside-list-item"><a class="thumbnail" href="/2026/12/05/sic-gan-gate-drive-miller-clamp/" title="SiC / GaN 宽禁带门极驱动与防炸管实战：米勒效应、有源钳位、负压关断与 Kelvin 源极（附 3 组动态拆解 GIF）"><img src="/2026/12/05/sic-gan-gate-drive-miller-clamp/gif1_miller_false_turnon.gif" onerror="this.onerror=null;this.src='/img/404.jpg'" alt="SiC / GaN 宽禁带门极驱动与防炸管实战：米勒效应、有源钳位、负压关断与 Kelvin 源极（附 3 组动态拆解 GIF）"/></a><div class="content"><a class="title" href="/2026/12/05/sic-gan-gate-drive-miller-clamp/" title="SiC / GaN 宽禁带门极驱动与防炸管实战：米勒效应、有源钳位、负压关断与 Kelvin 源极（附 3 组动态拆解 GIF）">SiC / GaN 宽禁带门极驱动与防炸管实战：米勒效应、有源钳位、负压关断与 Kelvin 源极（附 3 组动态拆解 GIF）</a><time datetime="2026-12-05T12:46:00.000Z" title="发表于 2026-12-05 20:46:00">2026-12-05</time></div></div><div class="aside-list-item"><a class="thumbnail" href="/2026/12/04/digital-power-svpwm-complete-guide/" title="SPWM vs SVPWM 空间矢量调制全解：为什么能多出 15.47% 母线利用率？（附 3 组动态拆解 GIF + 死区补偿 C 源码）"><img src="/2026/12/04/digital-power-svpwm-complete-guide/gif1_svpwm_hexagon_vector.gif" onerror="this.onerror=null;this.src='/img/404.jpg'" alt="SPWM vs SVPWM 空间矢量调制全解：为什么能多出 15.47% 母线利用率？（附 3 组动态拆解 GIF + 死区补偿 C 源码）"/></a><div class="content"><a class="title" href="/2026/12/04/digital-power-svpwm-complete-guide/" title="SPWM vs SVPWM 空间矢量调制全解：为什么能多出 15.47% 母线利用率？（附 3 组动态拆解 GIF + 死区补偿 C 源码）">SPWM vs SVPWM 空间矢量调制全解：为什么能多出 15.47% 母线利用率？（附 3 组动态拆解 GIF + 死区补偿 C 源码）</a><time datetime="2026-12-04T13:05:00.000Z" title="发表于 2026-12-04 21:05:00">2026-12-04</time></div></div><div class="aside-list-item"><a class="thumbnail" href="/2026/12/03/digital-power-dual-loop-control/" title="数字电源双闭环控制全解：电压外环 + 电流内环、Type II/III 零极点补偿与前馈解耦（附 C 语言 ISR 实战）"><img src="/2026/12/03/digital-power-dual-loop-control/fig4_bode_type2_type3.png" onerror="this.onerror=null;this.src='/img/404.jpg'" alt="数字电源双闭环控制全解：电压外环 + 电流内环、Type II/III 零极点补偿与前馈解耦（附 C 语言 ISR 实战）"/></a><div class="content"><a class="title" href="/2026/12/03/digital-power-dual-loop-control/" title="数字电源双闭环控制全解：电压外环 + 电流内环、Type II/III 零极点补偿与前馈解耦（附 C 语言 ISR 实战）">数字电源双闭环控制全解：电压外环 + 电流内环、Type II/III 零极点补偿与前馈解耦（附 C 语言 ISR 实战）</a><time datetime="2026-12-03T14:20:00.000Z" title="发表于 2026-12-03 22:20:00">2026-12-03</time></div></div></div></div></div></div></main><footer id="footer" style="background-image: url('/img/bg.jpg')"><div id="footer-wrap"><div class="copyright">&copy;2020 - 2026 By 林俊杰</div><div class="footer_custom_text"><p><a style="margin-inline:5px" target="_blank" href="https://hexo.io/"><img src="https://img.shields.io/badge/Frame-Hexo-blue?style=flat&logo=hexo" title="博客框架为 Hexo" alt="HEXO"></a><a style="margin-inline:5px" target="_blank" href="https://butterfly.js.org/"><img src="https://img.shields.io/badge/Theme-Butterfly-6513df?style=flat&logo=bitdefender" title="主题采用 Butterfly" alt="Butterfly"></a><a style="margin-inline:5px" target="_blank" href="https://www.jsdelivr.com/"><img src="https://img.shields.io/badge/CDN-jsDelivr-orange?style=flat&logo=jsDelivr" title="本站使用 Jsdelivr 为静态资源提供CDN加速" alt="Jsdelivr"></a><a style="margin-inline:5px" target="_blank" href="https://github.com/"><img src="https://img.shields.io/badge/Source-Github-d021d6?style=flat&logo=GitHub" title="本站项目由 GitHub 托管" alt="GitHub"></a><a style="margin-inline:5px" target="_blank" href="http://creativecommons.org/licenses/by-nc-sa/4.0/"><img src="https://img.shields.io/badge/Copyright-BY--NC--SA%204.0-d42328?style=flat&logo=Claris" alt="img" title="本站采用知识共享署名-非商业性使用-相同方式共享4.0国际许可协议进行许可"></a></p></div></div></footer></div><div id="rightside"><div id="rightside-config-hide"><button id="readmode" type="button" title="阅读模式"><i class="fas fa-book-open"></i></button><button id="darkmode" type="button" title="浅色和深色模式转换"><i class="fas fa-adjust"></i></button><button id="hide-aside-btn" type="button" title="单栏和双栏切换"><i class="fas fa-arrows-alt-h"></i></button></div><div id="rightside-config-show"><button id="rightside-config" type="button" title="设置"><i class="fas fa-cog fa-spin"></i></button><button class="close" id="mobile-toc-button" type="button" title="目录"><i class="fas fa-list-ul"></i></button><button id="go-up" type="button" title="回到顶部"><span class="scroll-percent"></span><i class="fas fa-arrow-up"></i></button></div></div><div><script src="/js/utils.js?v=4.13.0"></script><script src="/js/main.js?v=4.13.0"></script><script src="https://cdn.jsdelivr.net/npm/@fancyapps/ui@5.0.33/dist/fancybox/fancybox.umd.min.js"></script><div class="js-pjax"><script>if (!window.MathJax) {
+  window.MathJax = {
+    tex: {
+      inlineMath: [['$', '$'], ['\\(', '\\)']],
+      tags: 'ams'
+    },
+    chtml: {
+      scale: 1.1
+    },
+    options: {
+      renderActions: {
+        findScript: [10, doc => {
+          for (const node of document.querySelectorAll('script[type^="math/tex"]')) {
+            const display = !!node.type.match(/; *mode=display/)
+            const math = new doc.options.MathItem(node.textContent, doc.inputJax[0], display)
+            const text = document.createTextNode('')
+            node.parentNode.replaceChild(text, node)
+            math.start = {node: text, delim: '', n: 0}
+            math.end = {node: text, delim: '', n: 0}
+            doc.math.push(math)
+          }
+        }, '']
+      }
+    }
+  }
+  
+  const script = document.createElement('script')
+  script.src = '/js/tex-svg.min.js'
+  script.id = 'MathJax-script'
+  script.async = true
+  document.head.appendChild(script)
+} else {
+  MathJax.startup.document.state(0)
+  MathJax.texReset()
+  MathJax.typesetPromise()
+}</script></div><div class="aplayer no-destroy" data-id="10051718332" data-server="netease" data-type="playlist" data-order="list" data-fixed="true" data-preload="auto" data-autoplay="false" data-mutex="true"></div><script id="canvas_nest" defer="defer" color="0,0,255" opacity="0.7" zIndex="-1" count="99" mobile="false" src="https://cdn.jsdelivr.net/npm/butterfly-extsrc@1.1.3/dist/canvas-nest.min.js"></script><script src="https://cdn.jsdelivr.net/npm/butterfly-extsrc@1.1.3/dist/activate-power-mode.min.js"></script><script>POWERMODE.colorful = true;
+POWERMODE.shake = true;
+POWERMODE.mobile = true;
+document.body.addEventListener('input', POWERMODE);
+</script><link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/aplayer@1.10.1/dist/APlayer.min.css" media="print" onload="this.media='all'"><script src="https://cdn.jsdelivr.net/npm/aplayer@1.10.1/dist/APlayer.min.js"></script><script src="https://cdn.jsdelivr.net/npm/butterfly-extsrc@1.1.3/metingjs/dist/Meting.min.js"></script><script async data-pjax src="//busuanzi.ibruce.info/busuanzi/2.3/busuanzi.pure.mini.js"></script><div id="local-search"><div class="search-dialog"><nav class="search-nav"><span class="search-dialog-title">搜索</span><span id="loading-status"></span><button class="search-close-button"><i class="fas fa-times"></i></button></nav><div class="is-center" id="loading-database"><i class="fas fa-spinner fa-pulse"></i><span>  数据库加载中</span></div><div class="search-wrap"><div id="local-search-input"><div class="local-search-box"><input class="local-search-box--input" placeholder="搜索文章" type="text"/></div></div><hr/><div id="local-search-results"></div><div id="local-search-stats-wrap"></div></div></div><div id="search-mask"></div><script src="/js/search/local-search.js?v=4.13.0"></script></div></div></body></html>
