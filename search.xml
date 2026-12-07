@@ -4,6 +4,41 @@
   
     
     <entry>
+      <title>数字图腾柱无桥 PFC 实战：砍掉整流桥、GaN 反向恢复与过零电流尖刺消除</title>
+      <link href="/2026/12/07/digital-power-totem-pole-pfc/"/>
+      <url>/2026/12/07/digital-power-totem-pole-pfc/</url>
+      
+        <content type="html"><![CDATA[<p>在服务器电源、通信整流器与双向车载充电机（OBC）中，<strong>80 PLUS 钛金标准（Titanium，50% 负载整机效率 ≥ 96%）</strong> 几乎把传统带整流桥的 Boost PFC 逼到了死角。</p><p>传统 PFC 前端那颗看似不起眼的硅整流桥，在 $230\text{ VAC} &#x2F; 3.3\text{ kW}$ 满载下会引入约 $1.8\text{ V}$ 的串联压降（两颗二极管同时导通），仅这一项固定导通损耗就会吃掉约 <strong>$1% \sim 1.5%$ 的整机效率</strong>。</p><p><strong>图腾柱无桥 PFC（Totem-Pole Bridgeless PFC）</strong> 直接砍掉了前端整流桥，以 TI 参考设计 <strong>TIDM-1007</strong>（$3.3\text{ kW}$ 两相交错 CCM 图腾柱 + <code>LMG34xx</code> GaN + <code>TMS320F280049C</code>）为例，实测峰值效率可达 **$98.75%$**，满载 $\text{THD} &lt; 2%$。</p><p>但图腾柱绝不是“把二极管换成 MOSFET”那么简单。本文按工程落地顺序，拆解它的三个核心门槛：<strong>架构降损、器件 $Q_{\text{rr}}$ 陷阱、交流过零尖刺消除</strong>，并在最后给出<strong>不适合使用图腾柱的工程边界</strong>。</p><hr><h2 id="一、架构对比：为什么砍掉整流桥能省出一半散热？"><a href="#一、架构对比：为什么砍掉整流桥能省出一半散热？" class="headerlink" title="一、架构对比：为什么砍掉整流桥能省出一半散热？"></a>一、架构对比：为什么砍掉整流桥能省出一半散热？</h2><p>传统 Boost PFC 与图腾柱 PFC 在任意开关瞬间的电流回路器件数量截然不同：</p><p><img src="/2026/12/07/digital-power-totem-pole-pfc/fig1_bridge_vs_totem_pole.png" alt="传统整流桥 Boost PFC vs 图腾柱无桥 PFC"></p><ol><li><strong>传统 Boost PFC（3 个串联半导体器件）</strong>：交流电流先经过输入整流桥的两颗二极管（约 $2 \times 0.9\text{ V} &#x3D; 1.8\text{ V}$ 固定压降），再流过 Boost 主开关管或升压二极管。即便把 MOSFET 的 $R_{\text{ds(on)}}$ 降到 $20\text{ m}\Omega$，整流桥的固定压降损耗依然存在，230VAC 下 PFC 级峰值效率通常停留在 $97.1%$ 左右。</li><li><strong>图腾柱无桥 PFC（2 个串联低阻 FET）</strong>：<ul><li><strong>高频桥臂（Fast Leg）</strong>：工作在 $65\sim 130\text{ kHz}$，承担高频 PWM 升压与同步整流；</li><li><strong>工频桥臂（Slow Leg）</strong>：仅跟随 $50&#x2F;60\text{ Hz}$ 电网极性换相（正半周下管常通把 N 线接到直流负母线，负半周上管常通把 N 线接到直流正母线），可选用极低导通电阻（$15\sim 25\text{ m}\Omega$）的普通 Si MOSFET。</li><li><strong>效率收益</strong>：在 $3.3\text{ kW}$ 级别下，峰值效率从 $97.1%$ 跃升至 $98.75%$，看似只多了 $1.65%$，但<strong>总损耗从 $98\text{ W}$ 降到了 $42\text{ W}$，散热器体积和温升压力直接减半</strong>。</li></ul></li></ol><hr><h2 id="二、为什么-CCM-图腾柱高频臂不能用普通-Si-MOSFET？"><a href="#二、为什么-CCM-图腾柱高频臂不能用普通-Si-MOSFET？" class="headerlink" title="二、为什么 CCM 图腾柱高频臂不能用普通 Si MOSFET？"></a>二、为什么 CCM 图腾柱高频臂不能用普通 Si MOSFET？</h2><p>图腾柱拓扑早在 1990 年代就已经被提出，但直到近几年才真正大规模量产，卡住它二十多年的唯一原因就是**高压 Si MOSFET 的体二极管反向恢复电荷 $Q_{\text{rr}}$**。</p><p><img src="/2026/12/07/digital-power-totem-pole-pfc/fig2_si_qrr_vs_gan.png" alt="为什么 Si MOSFET 不能跑 CCM 图腾柱"></p><ol><li><strong>CCM 下的硬开关换流</strong>：在连续导通模式（CCM）下，高频桥臂的一颗管子充当主开关，另一颗管子充当同步整流管。在死区时间内，电感电流会流过同步管（或体二极管）。当主开关重新开通时，必须强行把正处于导通状态的同步管体二极管反偏关断。</li><li><strong>$Q_{\text{rr}}$ 直通尖峰</strong>：普通 650V 超结 Si MOSFET 的 $Q_{\text{rr}}$ 高达 <strong>$3000\sim 5000\text{ nC}$<strong>。主开关开通瞬间，相当于直流母线 $400\text{ V}$ 通过未关断的体二极管发生短暂</strong>直通短路</strong>，产生高达额定电流 $3\sim 4$ 倍的反向恢复尖峰，极易烧毁开关管并引发剧烈 EMI。</li><li><strong>GaN &#x2F; SiC 破局</strong>：650V GaN HEMT 没有少数载流子复合，**$Q_{\text{rr}} \approx 0\text{ nC}$<strong>（仅剩极小的输出电容电荷 $Q_{\text{oss}}$），650V SiC MOSFET 的 $Q_{\text{rr}}$ 也比 Si 低一个数量级以上。因此，</strong>CCM 硬开关图腾柱必须使用 GaN 或 SiC**；如果坚持用低成本 Si MOSFET，则只能退而求其次运行在 <strong>CRM&#x2F;DCM（临界&#x2F;断续模式）</strong> 下靠谷底开通避开反向恢复。</li></ol><hr><h2 id="三、数字控制与-AC-过零电流尖刺消除（核心痛点）"><a href="#三、数字控制与-AC-过零电流尖刺消除（核心痛点）" class="headerlink" title="三、数字控制与 AC 过零电流尖刺消除（核心痛点）"></a>三、数字控制与 AC 过零电流尖刺消除（核心痛点）</h2><p>做完硬件打板，第一次上电测试图腾柱 PFC 时，90% 的工程师都会在示波器上看到同一个“鬼影”：<strong>交流电压过零点处，输入电流突然向上或向下拉出一根巨大的尖刺！</strong></p><p><img src="/2026/12/07/digital-power-totem-pole-pfc/gif1_zero_cross_spike_fix.gif" alt="图腾柱 PFC 过零点电流尖刺与软启动抑制"></p><h3 id="动图动态拆解：它在怎么变？为什么这样变？"><a href="#动图动态拆解：它在怎么变？为什么这样变？" class="headerlink" title="动图动态拆解：它在怎么变？为什么这样变？"></a>动图动态拆解：它在怎么变？为什么这样变？</h3><ol><li><strong>尖刺是怎么产生的（动图初始红色阶段 <code>[无软启动]</code>）</strong>：<ul><li>在正半周结束、负半周刚刚开始的 $t &#x3D; 0\text{ ms}$ 瞬间，工频桥臂的两颗慢管必须切换导通方向，而高频桥臂的主开关与同步管角色也刚好对调。</li><li>由于过零点附近输入电压 $|v_{\text{ac}}| \approx 0\text{ V}$，若控制器直接按 $d_{\text{ff}} &#x3D; 1 - |v_{\text{ac}}|&#x2F;V_{\text{dc}} \approx 100%$ 输出极大占空比，或者工频管切换瞬间 $400\text{ V}$ 母线电压通过高频管 $C_{\text{oss}}$ 突然对电感放电，就会在电感上叠加一个错误方向的伏秒积，拉出高达 <strong>十余安培的电流尖刺</strong>（动图上方红色波形），不仅抬高 $\text{THD}_i$，严重时直接触发过流保护停机。</li></ul></li><li><strong>如何消除尖刺（动图绿色过渡 <code>[PWM 软启动斜坡]</code>）</strong>：<ul><li>借鉴 TI <code>TIDM-1007</code> 的数字控制策略，当 <a href="https://ljj897.github.io/2026/11/30/digital-power-sogi-pll/">SOGI-PLL 锁相环</a> 检测到过零点时：<ol><li><strong>先关闭高频 PWM 并消隐（Blanking Window）</strong>：留出 $50\sim 100\ \mu\text{s}$ 安全死区完成工频管无电流换相；</li><li><strong>启动 PWM 占空比软启动斜坡（Soft-Start Duty Ramp）</strong>：在过零后的 $0.2\sim 0.4\text{ ms}$ 内，限制高频管有效占空比从 $0$ 线性爬升（动图下方蓝色斜坡包络），把 $C_{\text{oss}}$ 电荷平滑释放，尖刺随之彻底消失，正弦电流平滑衔接！</li></ol></li></ul></li></ol><hr><h2 id="四、控制闭环架构与过零软启动-C-代码实现"><a href="#四、控制闭环架构与过零软启动-C-代码实现" class="headerlink" title="四、控制闭环架构与过零软启动 C 代码实现"></a>四、控制闭环架构与过零软启动 C 代码实现</h2><p>将本系列第 2 篇的 <strong>SOGI-PLL</strong> 与第 5 篇的 <strong>双闭环 + 前馈控制</strong> 整合，即可得到完整的数字图腾柱控制框图：</p><p><img src="/2026/12/07/digital-power-totem-pole-pfc/fig3_totem_pole_control_arch.png" alt="数字图腾柱 PFC 控制闭环架构"></p><p>核心控制细节：</p><ul><li><strong>电压外环（低带宽 $\sim 10\sim 15\text{ Hz}$）</strong>：必须加入 <strong>$100\text{ Hz}&#x2F;120\text{ Hz}$ 二倍频陷波器（Notch Filter）</strong> 滤除直流母线二倍频纹波，否则会导致输入电流三次谐波畸变；</li><li><strong>电流内环 + 占空比前馈</strong>：采用 PI + 占空比前馈 $d_{\text{ff}} &#x3D; 1 - \frac{|v_{\text{ac}}|}{V_{\text{dc}}}$，把前馈项直接算好，PI 只需修正电感寄生压降，大幅降低过零点后的跟踪滞后；</li><li><strong>过零软启动 ISR 示例</strong>（以 <code>C2000 F280049C</code> 65 kHz 电流环中断为例，展示极性切换与占空比软启动限幅逻辑）：</li></ul><figure class="highlight c"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br><span class="line">20</span><br><span class="line">21</span><br><span class="line">22</span><br><span class="line">23</span><br><span class="line">24</span><br></pre></td><td class="code"><pre><span class="line"><span class="comment">// 65 kHz 电流环 ISR 片段 (适用于 C2000 F280049C / STM32G4, 2026-12)</span></span><br><span class="line"><span class="comment">// 需配合外部 SOGI-PLL 更新的 grid_theta 与 vac_inst</span></span><br><span class="line"><span class="type">static</span> <span class="keyword">inline</span> <span class="type">float</span> <span class="title function_">totem_pole_duty_limit</span><span class="params">(<span class="type">float</span> duty_cmd, <span class="type">float</span> vac_inst,</span></span><br><span class="line"><span class="params">                                          <span class="type">uint16_t</span> *zc_blank_cnt,</span></span><br><span class="line"><span class="params">                                          <span class="type">uint16_t</span> *soft_ramp_cnt, <span class="type">int8_t</span> *pol_prev)</span></span><br><span class="line">&#123;</span><br><span class="line">    <span class="type">int8_t</span> pol_now = (vac_inst &gt;= <span class="number">0.0f</span>) ? <span class="number">1</span> : <span class="number">-1</span>;</span><br><span class="line">    <span class="keyword">if</span> (pol_now != *pol_prev) &#123;</span><br><span class="line">        *pol_prev      = pol_now;</span><br><span class="line">        *zc_blank_cnt  = <span class="number">5U</span>;    <span class="comment">// ~77 us 消隐窗口: 关闭高频 PWM 等待工频管安全换相</span></span><br><span class="line">        *soft_ramp_cnt = <span class="number">26U</span>;   <span class="comment">// ~400 us 软启动斜坡 (26 / 65 kHz)</span></span><br><span class="line">    &#125;</span><br><span class="line">    <span class="keyword">if</span> (*zc_blank_cnt &gt; <span class="number">0U</span>) &#123;</span><br><span class="line">        (*zc_blank_cnt)--;</span><br><span class="line">        <span class="keyword">return</span> <span class="number">0.0f</span>;            <span class="comment">// 过零消隐期强迫占空比归零</span></span><br><span class="line">    &#125;</span><br><span class="line">    <span class="keyword">if</span> (*soft_ramp_cnt &gt; <span class="number">0U</span>) &#123;</span><br><span class="line">        <span class="type">float</span> scale = (<span class="number">26.0f</span> - (<span class="type">float</span>)(*soft_ramp_cnt)) / <span class="number">26.0f</span>;</span><br><span class="line">        (*soft_ramp_cnt)--;</span><br><span class="line">        <span class="type">float</span> duty_max = <span class="number">0.96f</span> * scale;</span><br><span class="line">        <span class="keyword">return</span> (duty_cmd &gt; duty_max) ? duty_max : duty_cmd;</span><br><span class="line">    &#125;</span><br><span class="line">    <span class="keyword">return</span> duty_cmd;</span><br><span class="line">&#125;</span><br></pre></td></tr></table></figure><hr><h2 id="五、工程权衡与适用边界：什么时候千万别上图腾柱？"><a href="#五、工程权衡与适用边界：什么时候千万别上图腾柱？" class="headerlink" title="五、工程权衡与适用边界：什么时候千万别上图腾柱？"></a>五、工程权衡与适用边界：什么时候千万别上图腾柱？</h2><p>在工程选型中，没有拓扑是银弹。以下三种场景<strong>不建议盲目使用 CCM 图腾柱 PFC</strong>：</p><ol><li><strong>小功率成本敏感型产品（$&lt; 150\text{ W}$）</strong>：图腾柱需要至少 2 颗高价 GaN&#x2F;SiC、隔离驱动、双向霍尔或隔离放大器电流采样（因为没有整流桥后的共地采样电阻可用），以及一颗高速数字 MCU。这个功率段下，传统 Boost PFC 或反激加无源 PFC 性价比远高于图腾柱。</li><li><strong>模拟纯硬件团队缺乏数字固件调试能力</strong>：过零软启动、二倍频陷波、突发模式（Burst Mode）和闪电浪涌保护后的状态机恢复，高度依赖 MCU 中断时序与边界保护，若无软件配合极易在电网跌落&#x2F;异常过零测试中炸管。</li><li><strong>仅追求轻量级降损的中小功率（$300\sim 800\text{ W}$）</strong>：可先评估 <strong>CRM（临界导通模式）图腾柱</strong>，利用谷底开通避开 $Q_{\text{rr}}$，降低对昂贵 GaN 开关损耗的敏感度，同时电感体积更小（但需注意轻载最高开关频率飙升带来的驱动损耗与 EMI 问题）。</li></ol><hr><h2 id="参考资料"><a href="#参考资料" class="headerlink" title="参考资料"></a>参考资料</h2><ol><li><strong>Texas Instruments TIDM-1007</strong>: <em>3.3-kW, Interleaved CCM Totem-Pole Bridgeless PFC Reference Design Using C2000™ MCU and GaN FETs</em>（实测 98.75% 峰值效率、THD &lt; 2%、过零软启动策略出处）。</li><li><strong>Texas Instruments SLUA790 &#x2F; UCC28180</strong>: <em>Bridgeless Totem-Pole PFC Design Considerations</em>（过零点 $C_{\text{oss}}$ 充放电尖刺分析）。</li><li>本系列前作串联：<ul><li><a href="https://ljj897.github.io/2026/11/30/digital-power-sogi-pll/">SOGI-PLL 单相锁相环原理与 C 语言离散化实现</a></li><li><a href="https://ljj897.github.io/2026/12/03/digital-power-dual-loop-control/">数字电源双闭环控制与前馈补偿实战</a></li></ul></li></ol>]]></content>
+      
+      
+      <categories>
+          
+          <category> 硬件与电力电子 </category>
+          
+      </categories>
+      
+      
+        <tags>
+            
+            <tag> 数字电源 </tag>
+            
+            <tag> 双闭环控制 </tag>
+            
+            <tag> 开关电源 </tag>
+            
+            <tag> 图腾柱PFC </tag>
+            
+            <tag> GaN </tag>
+            
+            <tag> 过零畸变 </tag>
+            
+        </tags>
+      
+    </entry>
+    
+    
+    
+    <entry>
       <title>数字电源 LLC 谐振变换器实战：FHA 基波分析、增益曲线调参与 ZVS 软开关条件</title>
       <link href="/2026/12/06/digital-power-llc-resonant-converter/"/>
       <url>/2026/12/06/digital-power-llc-resonant-converter/</url>
@@ -90,9 +125,9 @@
             
             <tag> 数字电源 </tag>
             
-            <tag> SiC </tag>
-            
             <tag> GaN </tag>
+            
+            <tag> SiC </tag>
             
             <tag> 门极驱动 </tag>
             
@@ -201,6 +236,8 @@
             
             <tag> LLC谐振 </tag>
             
+            <tag> 图腾柱PFC </tag>
+            
             <tag> 电源拓扑 </tag>
             
             <tag> Buck-Boost </tag>
@@ -208,8 +245,6 @@
             <tag> SEPIC </tag>
             
             <tag> 移相全桥 </tag>
-            
-            <tag> 图腾柱PFC </tag>
             
         </tags>
       
