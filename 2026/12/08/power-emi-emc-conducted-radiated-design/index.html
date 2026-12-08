@@ -1,0 +1,289 @@
+<!DOCTYPE html><html lang="zh-CN" data-theme="light"><head><meta charset="UTF-8"><meta http-equiv="X-UA-Compatible" content="IE=edge"><meta name="viewport" content="width=device-width, initial-scale=1.0,viewport-fit=cover"><title>电源 EMI/EMC 整改实战：共模差模分离、LISN 频谱定位与滤波器/PCB 降噪设计 | 陀飞轮@BLOG</title><meta name="author" content="林俊杰"><meta name="copyright" content="林俊杰"><meta name="format-detection" content="telephone=no"><meta name="theme-color" content="#ffffff"><meta name="description" content="告别摸黑乱换电容电感！基于 CISPR 32 &#x2F; EN55032 Class B 限值与 TI SNVA489 滤波器理论，系统拆解传导差模&#x2F;共模电流路径、LISN 频谱诊断、电容自谐振 (SRF) 失效机理与 PCB 热回路磁通对消布局。">
+<meta property="og:type" content="article">
+<meta property="og:title" content="电源 EMI&#x2F;EMC 整改实战：共模差模分离、LISN 频谱定位与滤波器&#x2F;PCB 降噪设计">
+<meta property="og:url" content="https://ljj897.github.io/2026/12/08/power-emi-emc-conducted-radiated-design/index.html">
+<meta property="og:site_name" content="陀飞轮@BLOG">
+<meta property="og:description" content="告别摸黑乱换电容电感！基于 CISPR 32 &#x2F; EN55032 Class B 限值与 TI SNVA489 滤波器理论，系统拆解传导差模&#x2F;共模电流路径、LISN 频谱诊断、电容自谐振 (SRF) 失效机理与 PCB 热回路磁通对消布局。">
+<meta property="og:locale" content="zh_CN">
+<meta property="og:image" content="https://ljj897.github.io/2026/12/08/power-emi-emc-conducted-radiated-design/gif1_cm_dm_noise_paths.gif">
+<meta property="article:published_time" content="2026-12-08T14:25:00.000Z">
+<meta property="article:modified_time" content="2026-12-08T14:22:43.857Z">
+<meta property="article:author" content="林俊杰">
+<meta property="article:tag" content="数字电源">
+<meta property="article:tag" content="开关电源">
+<meta property="article:tag" content="EMI整改">
+<meta property="article:tag" content="EMC设计">
+<meta property="article:tag" content="共模电感">
+<meta property="article:tag" content="PCB布局">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:image" content="https://ljj897.github.io/2026/12/08/power-emi-emc-conducted-radiated-design/gif1_cm_dm_noise_paths.gif"><link rel="shortcut icon" href="/images/favicon.ico"><link rel="canonical" href="https://ljj897.github.io/2026/12/08/power-emi-emc-conducted-radiated-design/index.html"><link rel="preconnect" href="//cdn.jsdelivr.net"/><link rel="preconnect" href="//busuanzi.ibruce.info"/><link rel="stylesheet" href="/css/index.css?v=4.13.0"><link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free@6.5.1/css/all.min.css"><link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fancyapps/ui@5.0.33/dist/fancybox/fancybox.min.css" media="print" onload="this.media='all'"><script>const GLOBAL_CONFIG = {
+  root: '/',
+  algolia: undefined,
+  localSearch: {"path":"/search.xml","preload":false,"top_n_per_article":1,"unescape":false,"languages":{"hits_empty":"找不到您查询的内容：${query}","hits_stats":"共找到 ${hits} 篇文章"}},
+  translate: undefined,
+  noticeOutdate: undefined,
+  highlight: {"plugin":"highlight.js","highlightCopy":true,"highlightLang":true,"highlightHeightLimit":false},
+  copy: {
+    success: '复制成功',
+    error: '复制错误',
+    noSupport: '浏览器不支持'
+  },
+  relativeDate: {
+    homepage: false,
+    post: false
+  },
+  runtime: '',
+  dateSuffix: {
+    just: '刚刚',
+    min: '分钟前',
+    hour: '小时前',
+    day: '天前',
+    month: '个月前'
+  },
+  copyright: undefined,
+  lightbox: 'fancybox',
+  Snackbar: undefined,
+  infinitegrid: {
+    js: 'https://cdn.jsdelivr.net/npm/@egjs/infinitegrid@4.11.1/dist/infinitegrid.min.js',
+    buttonText: '加载更多'
+  },
+  isPhotoFigcaption: false,
+  islazyload: false,
+  isAnchor: false,
+  percent: {
+    toc: true,
+    rightside: false,
+  },
+  autoDarkmode: false
+}</script><script id="config-diff">var GLOBAL_CONFIG_SITE = {
+  title: '电源 EMI/EMC 整改实战：共模差模分离、LISN 频谱定位与滤波器/PCB 降噪设计',
+  isPost: true,
+  isHome: false,
+  isHighlightShrink: false,
+  isToc: true,
+  postUpdate: '2026-12-08 22:22:43'
+}</script><script>(win=>{
+      win.saveToLocal = {
+        set: (key, value, ttl) => {
+          if (ttl === 0) return
+          const now = Date.now()
+          const expiry = now + ttl * 86400000
+          const item = {
+            value,
+            expiry
+          }
+          localStorage.setItem(key, JSON.stringify(item))
+        },
+      
+        get: key => {
+          const itemStr = localStorage.getItem(key)
+      
+          if (!itemStr) {
+            return undefined
+          }
+          const item = JSON.parse(itemStr)
+          const now = Date.now()
+      
+          if (now > item.expiry) {
+            localStorage.removeItem(key)
+            return undefined
+          }
+          return item.value
+        }
+      }
+    
+      win.getScript = (url, attr = {}) => new Promise((resolve, reject) => {
+        const script = document.createElement('script')
+        script.src = url
+        script.async = true
+        script.onerror = reject
+        script.onload = script.onreadystatechange = function() {
+          const loadState = this.readyState
+          if (loadState && loadState !== 'loaded' && loadState !== 'complete') return
+          script.onload = script.onreadystatechange = null
+          resolve()
+        }
+
+        Object.keys(attr).forEach(key => {
+          script.setAttribute(key, attr[key])
+        })
+
+        document.head.appendChild(script)
+      })
+    
+      win.getCSS = (url, id = false) => new Promise((resolve, reject) => {
+        const link = document.createElement('link')
+        link.rel = 'stylesheet'
+        link.href = url
+        if (id) link.id = id
+        link.onerror = reject
+        link.onload = link.onreadystatechange = function() {
+          const loadState = this.readyState
+          if (loadState && loadState !== 'loaded' && loadState !== 'complete') return
+          link.onload = link.onreadystatechange = null
+          resolve()
+        }
+        document.head.appendChild(link)
+      })
+    
+      win.activateDarkMode = () => {
+        document.documentElement.setAttribute('data-theme', 'dark')
+        if (document.querySelector('meta[name="theme-color"]') !== null) {
+          document.querySelector('meta[name="theme-color"]').setAttribute('content', '#0d0d0d')
+        }
+      }
+      win.activateLightMode = () => {
+        document.documentElement.setAttribute('data-theme', 'light')
+        if (document.querySelector('meta[name="theme-color"]') !== null) {
+          document.querySelector('meta[name="theme-color"]').setAttribute('content', '#ffffff')
+        }
+      }
+      const t = saveToLocal.get('theme')
+    
+        if (t === 'dark') activateDarkMode()
+        else if (t === 'light') activateLightMode()
+      
+      const asideStatus = saveToLocal.get('aside-status')
+      if (asideStatus !== undefined) {
+        if (asideStatus === 'hide') {
+          document.documentElement.classList.add('hide-aside')
+        } else {
+          document.documentElement.classList.remove('hide-aside')
+        }
+      }
+    
+      const detectApple = () => {
+        if(/iPad|iPhone|iPod|Macintosh/.test(navigator.userAgent)){
+          document.documentElement.classList.add('apple')
+        }
+      }
+      detectApple()
+    })(window)</script><link rel="stylesheet" href="/css/mystyle.css"><meta name="generator" content="Hexo 7.3.0"></head><body><div id="sidebar"><div id="menu-mask"></div><div id="sidebar-menus"><div class="avatar-img is-center"><img src="/img/me.png" onerror="onerror=null;src='/img/friend_404.gif'" alt="avatar"/></div><div class="sidebar-site-data site-data is-center"><a href="/archives/"><div class="headline">文章</div><div class="length-num">20</div></a><a href="/tags/"><div class="headline">标签</div><div class="length-num">58</div></a><a href="/categories/"><div class="headline">分类</div><div class="length-num">6</div></a></div><hr class="custom-hr"/><div class="menus_items"><div class="menus_item"><a class="site-page" href="/"><i class="fa-fw fas fa-home"></i><span> 主页</span></a></div><div class="menus_item"><a class="site-page group" href="javascript:void(0);"><span> 博文</span><i class="fas fa-chevron-down"></i></a><ul class="menus_item_child"><li><a class="site-page child" href="/categories/"><i class="fa-fw fa fa-archive"></i><span> 分类</span></a></li><li><a class="site-page child" href="/tags/"><i class="fa-fw fa fa-tags"></i><span> 标签</span></a></li><li><a class="site-page child" href="/archives/"><i class="fa-fw fa fa-folder-open"></i><span> 归档</span></a></li></ul></div><div class="menus_item"><a class="site-page group" href="javascript:void(0);"><span> 生活</span><i class="fas fa-chevron-down"></i></a><ul class="menus_item_child"><li><a class="site-page child" href="/shuoshuo/"><i class="fa-fw fa fa-comments-o"></i><span> 分享</span></a></li><li><a class="site-page child" href="/photos/"><i class="fa-fw fa fa-camera-retro"></i><span> 相册</span></a></li></ul></div><div class="menus_item"><a class="site-page" href="/links/"><i class="fa-fw fa fa-link"></i><span> 友链</span></a></div><div class="menus_item"><a class="site-page" href="/comment/"><i class="fa-fw fa fa-paper-plane"></i><span> 留言板</span></a></div><div class="menus_item"><a class="site-page" href="/about/"><i class="fa-fw fas fa-heart"></i><span> 关于笔者</span></a></div></div></div></div><div class="post" id="body-wrap"><header class="post-bg" id="page-header" style="background-image: url('/2026/12/08/power-emi-emc-conducted-radiated-design/gif1_cm_dm_noise_paths.gif')"><nav id="nav"><span id="blog-info"><a href="/" title="陀飞轮@BLOG"><img class="site-icon" src="/img/logo.png"/><span class="site-name">陀飞轮@BLOG</span></a></span><div id="menus"><div id="search-button"><a class="site-page social-icon search" href="javascript:void(0);"><i class="fas fa-search fa-fw"></i><span> 搜索</span></a></div><div class="menus_items"><div class="menus_item"><a class="site-page" href="/"><i class="fa-fw fas fa-home"></i><span> 主页</span></a></div><div class="menus_item"><a class="site-page group" href="javascript:void(0);"><span> 博文</span><i class="fas fa-chevron-down"></i></a><ul class="menus_item_child"><li><a class="site-page child" href="/categories/"><i class="fa-fw fa fa-archive"></i><span> 分类</span></a></li><li><a class="site-page child" href="/tags/"><i class="fa-fw fa fa-tags"></i><span> 标签</span></a></li><li><a class="site-page child" href="/archives/"><i class="fa-fw fa fa-folder-open"></i><span> 归档</span></a></li></ul></div><div class="menus_item"><a class="site-page group" href="javascript:void(0);"><span> 生活</span><i class="fas fa-chevron-down"></i></a><ul class="menus_item_child"><li><a class="site-page child" href="/shuoshuo/"><i class="fa-fw fa fa-comments-o"></i><span> 分享</span></a></li><li><a class="site-page child" href="/photos/"><i class="fa-fw fa fa-camera-retro"></i><span> 相册</span></a></li></ul></div><div class="menus_item"><a class="site-page" href="/links/"><i class="fa-fw fa fa-link"></i><span> 友链</span></a></div><div class="menus_item"><a class="site-page" href="/comment/"><i class="fa-fw fa fa-paper-plane"></i><span> 留言板</span></a></div><div class="menus_item"><a class="site-page" href="/about/"><i class="fa-fw fas fa-heart"></i><span> 关于笔者</span></a></div></div><div id="toggle-menu"><a class="site-page" href="javascript:void(0);"><i class="fas fa-bars fa-fw"></i></a></div></div></nav><div id="post-info"><h1 class="post-title">电源 EMI/EMC 整改实战：共模差模分离、LISN 频谱定位与滤波器/PCB 降噪设计</h1><div id="post-meta"><div class="meta-firstline"><span class="post-meta-date"><i class="far fa-calendar-alt fa-fw post-meta-icon"></i><span class="post-meta-label">发表于</span><time class="post-meta-date-created" datetime="2026-12-08T14:25:00.000Z" title="发表于 2026-12-08 22:25:00">2026-12-08</time><span class="post-meta-separator">|</span><i class="fas fa-history fa-fw post-meta-icon"></i><span class="post-meta-label">更新于</span><time class="post-meta-date-updated" datetime="2026-12-08T14:22:43.857Z" title="更新于 2026-12-08 22:22:43">2026-12-08</time></span><span class="post-meta-categories"><span class="post-meta-separator">|</span><i class="fas fa-inbox fa-fw post-meta-icon"></i><a class="post-meta-categories" href="/categories/%E7%A1%AC%E4%BB%B6%E4%B8%8E%E7%94%B5%E5%8A%9B%E7%94%B5%E5%AD%90/">硬件与电力电子</a></span></div><div class="meta-secondline"><span class="post-meta-separator">|</span><span class="post-meta-pv-cv" id="" data-flag-title="电源 EMI/EMC 整改实战：共模差模分离、LISN 频谱定位与滤波器/PCB 降噪设计"><i class="far fa-eye fa-fw post-meta-icon"></i><span class="post-meta-label">阅读量:</span><span id="busuanzi_value_page_pv"><i class="fa-solid fa-spinner fa-spin"></i></span></span></div></div></div></header><main class="layout" id="content-inner"><div id="post"><article class="post-content" id="article-container"><p>在开关电源与储能产品的量产前夜，<strong>EMC 摸底测试</strong>往往是最让硬件工程师焦虑的关卡：功能、效率、温升全过了，结果一上电跑 <strong>EN55032 &#x2F; CISPR 32 Class B 传导发射（150 kHz – 30 MHz）</strong>，频谱仪上红线一片。</p>
+<p>更常见的是“玄学整改”：在暗室里拿着一堆 X 电容、Y 电容、磁环挨个往上焊，有时焊上去某段频谱降了 5 dB，结果旁边另一段突然冒出一个 10 dB 的尖峰。</p>
+<p>本文参考 <strong>CISPR 32 Class B 标准限值</strong> 与 <strong>TI《AN Input Filter Design Guide》（SNVA489）</strong>，带你把 EMI 整改从“盲人摸象”变成<strong>“先分离路径、再算截止频率、最后锁死 PCB 耦合”</strong>的确定性工程流程。</p>
+<hr>
+<h2 id="一、传导-EMI-的两条独立路径：差模（DM）与共模（CM）"><a href="#一、传导-EMI-的两条独立路径：差模（DM）与共模（CM）" class="headerlink" title="一、传导 EMI 的两条独立路径：差模（DM）与共模（CM）"></a>一、传导 EMI 的两条独立路径：差模（DM）与共模（CM）</h2><p>任何传导超标都可以拆解为<strong>差模噪声（Differential Mode, DM）</strong>与<strong>共模噪声（Common Mode, CM）</strong>的叠加。用错滤波器就像“发烧吃胃药”，必须先看清两条回路在物理上到底怎么走：</p>
+<p><img src="/2026/12/08/power-emi-emc-conducted-radiated-design/gif1_cm_dm_noise_paths.gif" alt="差模与共模电流路径动态对照"></p>
+<h3 id="动图动态拆解：它在怎么变？为什么这样变？"><a href="#动图动态拆解：它在怎么变？为什么这样变？" class="headerlink" title="动图动态拆解：它在怎么变？为什么这样变？"></a>动图动态拆解：它在怎么变？为什么这样变？</h3><ol>
+<li><strong>左图（差模噪声 DM —— 红色反向粒子）</strong>：<ul>
+<li><strong>怎么走</strong>：电流从火线 <code>L</code> 流出，经过电源负载后沿着零线 <code>N</code> 返回（两条线电流<strong>大小相等、方向相反</strong>），不走大地 <code>PE</code>。</li>
+<li><strong>谁产生的</strong>：功率级输入端脉冲电流 $\Delta I$（比如 Buck&#x2F;PFC 输入电流纹波）。它主要集中在本振开关频率及前几次奇次谐波上，<strong>主导 $150\text{ kHz} \sim 2\text{ MHz}$ 低频段</strong>。</li>
+<li><strong>怎么消</strong>：在 <code>L</code> 和 <code>N</code> 之间并联 <strong>X 电容 $C_X$</strong> 就地提供低阻泄放回路，再串联差模电感 $L_{\text{dm}}$（或利用共模电感的漏感）阻挡高频电流流向电网 LISN。</li>
+</ul>
+</li>
+<li><strong>右图（共模噪声 CM —— 紫色同向粒子）</strong>：<ul>
+<li><strong>怎么走</strong>：电流同时沿着 <code>L</code> 和 <code>N</code> <strong>同向流出</strong>，穿过电源内部的寄生电容（如开关管漏极对散热器地电容 $C_{\text{sw}}$、高频变压器原副边层间电容 $C_{\text{ps}}$，见本系列<a href="https://ljj897.github.io/2026/12/06/power-magnetics-inductor-transformer-design/">第 9 篇三明治绕法分析</a>），注入大地 <code>PE</code>，再经由 LISN 内部的 $50\ \Omega$ 采样电阻回到 <code>L</code> 和 <code>N</code>。</li>
+<li><strong>谁产生的</strong>：开关节点（SW）极高的 $dv&#x2F;dt$（例如 SiC&#x2F;GaN 的 $30\sim 100\text{ V&#x2F;ns}$），<strong>主导 $2\text{ MHz} \sim 30\text{ MHz}$ 高频段</strong>。</li>
+<li><strong>怎么消</strong>：因为共模电流在 <code>L/N</code> 上同向流动，X 电容对它毫无作用！必须靠**共模电感 $L_{\text{cm}}$**（对同向电流呈高感抗）阻挡，再在 <code>L/N</code> 到地之间接 <strong>Y 电容 $C_Y$</strong> 把高频共模电流就近旁路回电源地。</li>
+</ul>
+</li>
+</ol>
+<hr>
+<h2 id="二、看懂-LISN-频谱图：30-秒定位超标频段谁背锅"><a href="#二、看懂-LISN-频谱图：30-秒定位超标频段谁背锅" class="headerlink" title="二、看懂 LISN 频谱图：30 秒定位超标频段谁背锅"></a>二、看懂 LISN 频谱图：30 秒定位超标频段谁背锅</h2><p>以民用设备最严苛的 <strong>CISPR 32 &#x2F; EN55032 Class B</strong> 交流电源口传导限值为例，两个检波器（准峰值 QP 与平均值 AV）的法定限值如下：</p>
+<table>
+<thead>
+<tr>
+<th align="left">频率区间</th>
+<th align="left">准峰值限值 QP ($\text{dB}\mu\text{V}$)</th>
+<th align="left">平均值限值 AV ($\text{dB}\mu\text{V}$)</th>
+<th align="left">频谱特征与主攻方向</th>
+</tr>
+</thead>
+<tbody><tr>
+<td align="left"><strong>150 kHz – 500 kHz</strong></td>
+<td align="left">$66 \to 56$（随对数频率线性下降）</td>
+<td align="left">$56 \to 46$</td>
+<td align="left"><strong>DM 主导</strong>：开关基频及 2～5 次谐波尖峰</td>
+</tr>
+<tr>
+<td align="left"><strong>500 kHz – 5 MHz</strong></td>
+<td align="left">$56$（平坦段）</td>
+<td align="left">$46$（平坦段）</td>
+<td align="left"><strong>DM + CM 混合区</strong>：谐波包络与低频振铃</td>
+</tr>
+<tr>
+<td align="left"><strong>5 MHz – 30 MHz</strong></td>
+<td align="left">$60$（平坦段）</td>
+<td align="left">$50$（平坦段）</td>
+<td align="left"><strong>CM 主导</strong>：开关振铃 $dv&#x2F;dt$ 与辐射耦合前兆</td>
+</tr>
+</tbody></table>
+<p><img src="/2026/12/08/power-emi-emc-conducted-radiated-design/fig1_lisn_spectrum_debug.png" alt="EN55032 Class B 传导频谱整改对比"></p>
+<p>拿到一张超标频谱图时，<strong>不要盲目全改</strong>：</p>
+<ol>
+<li><strong>150 kHz – 500 kHz 出现整齐的梳状尖峰</strong>：典型差模超标。按 TI <code>SNVA489</code> 衰减预算公式：<br>$$\text{所需衰减 (dB)} &#x3D; V_{\text{实测}} - \text{限值} + \text{余量 (建议 } 6\sim 10\text{ dB)}$$<br>先算准第一级差模截止频率 $f_{c,\text{dm}} &#x3D; \frac{1}{2\pi\sqrt{L_{\text{dm}} C_X}}$，通常设在开关频率的 $1&#x2F;10$ 左右（例如 $100\text{ kHz}$ 电源取 $f_{c,\text{dm}} \approx 10\sim 20\text{ kHz}$）。</li>
+<li><strong>10 MHz – 25 MHz 鼓起一片宽包络（如上图右侧红线）</strong>：典型共模寄生振铃（MOSFET $C_{\text{oss}}$ 与回路电感 $L_{\text{loop}}$ 谐振）。此时盲目把 $C_X$ 从 $0.47\ \mu\text{F}$ 换成 $2.2\ \mu\text{F}$ <strong>往往无效甚至更差</strong>——原因就在下一节的电容自谐振特性。</li>
+</ol>
+<hr>
+<h2 id="三、为什么“堆大电容”过不了高频-EMI？SRF-与寄生电容陷阱"><a href="#三、为什么“堆大电容”过不了高频-EMI？SRF-与寄生电容陷阱" class="headerlink" title="三、为什么“堆大电容”过不了高频 EMI？SRF 与寄生电容陷阱"></a>三、为什么“堆大电容”过不了高频 EMI？SRF 与寄生电容陷阱</h2><p>很多工程师在原理图上画了一颗硕大的 $1\ \mu\text{F}$ X 电容和一颗 $20\text{ mH}$ 共模电感，认为理论上 $-40\text{ dB&#x2F;dec}$ 滚降足够把高频压死，但暗室一测 15 MHz 照样超标。</p>
+<p><img src="/2026/12/08/power-emi-emc-conducted-radiated-design/fig2_emi_filter_impedance.png" alt="真实电容 SRF 与共模电感寄生电容失效机理"></p>
+<p>原因在于任何无源器件在 MHz 频段都不再理想：</p>
+<ol>
+<li><strong>电容的自谐振频率（SRF，左图）</strong>：<br>一颗引线较长的 $470\text{ nF}$ 插件 X 电容，等效串联电感 $\text{ESL} \approx 15\text{ nH}$，自谐振频率 $f_{\text{SRF}} &#x3D; \frac{1}{2\pi\sqrt{L C}} \approx 1.9\text{ MHz}$。<strong>一旦频率超过 $1.9\text{ MHz}$，这颗大电容就彻底变成了一颗电感</strong>，频率越高阻抗越大，根本无法短路 15 MHz 噪声！工程上必须并联 $10\sim 100\text{ nF}$ 小封装贴片陶瓷电容（$\text{ESL} \approx 1.5\text{ nH}$，$\text{SRF}$ 推高至 $13\text{ MHz}$ 以上）覆盖中高频段。</li>
+<li><strong>共模电感的绕组层间电容 $C_w$（右图）</strong>：<br>绕制高感量共模电感时，若为了省事多层乱绕，匝间分布电容 $C_w$ 可达十几皮法。在 $10\sim 30\text{ MHz}$ 下，高频噪声会直接通过 $C_w$ 跨过磁芯旁路过去，导致实际插入损耗急剧塌陷。**高感量共模电感必须采用分段式&#x2F;单层绕制降低 $C_w$**，甚至用“低感量高频磁环 + 高感量低频电感”两级串联。</li>
+</ol>
+<hr>
+<h2 id="四、最后-10-dB-的胜负手：PCB-热回路与滤波器的“物理隔离”"><a href="#四、最后-10-dB-的胜负手：PCB-热回路与滤波器的“物理隔离”" class="headerlink" title="四、最后 10 dB 的胜负手：PCB 热回路与滤波器的“物理隔离”"></a>四、最后 10 dB 的胜负手：PCB 热回路与滤波器的“物理隔离”</h2><p>哪怕你的 EMI 滤波器在网络分析仪上测出 60 dB 插入损耗，只要 PCB 走线犯了下面左图的错误，实际效果可能只剩不到 20 dB：</p>
+<p><img src="/2026/12/08/power-emi-emc-conducted-radiated-design/fig3_pcb_hot_loop_layout.png" alt="PCB 高频热回路与 EMI 滤波器隔离布局对比"></p>
+<ol>
+<li><strong>严禁“滤波前后走线并行”或“从滤波器上方飞过”</strong>：开关电源板内的高频电磁场极强，如果脏区（开关节点 SW）的走线靠近 AC 入口，空间近场耦合会直接“绕过”滤波器把噪声灌进电源线。</li>
+<li><strong>最小化高频 $di&#x2F;dt$ 热回路 + 底层地平面磁通对消</strong>：输入陶瓷电容 $C_{\text{in}}$ 必须紧贴上下管（或主开关与续流管），热回路面积越小，对外辐射与传导激发源就越弱；正下方铺设完整地平面，利用感生涡流产生反向磁场实现<strong>磁通对消（Flux Cancellation）</strong>。</li>
+<li><strong>Y 电容的“短粗低感”接地</strong>：Y 电容引脚哪怕多绕了 $10\text{ mm}$ 细走线，引入的 $10\text{ nH}$ 电感在 $20\text{ MHz}$ 下的感抗就高达 $1.25\ \Omega$，旁路效率大打折扣。</li>
+</ol>
+<hr>
+<h2 id="五、工程权衡与限制：EMI-整改的三个“副作用”"><a href="#五、工程权衡与限制：EMI-整改的三个“副作用”" class="headerlink" title="五、工程权衡与限制：EMI 整改的三个“副作用”"></a>五、工程权衡与限制：EMI 整改的三个“副作用”</h2><p>在把频谱压到限值线以下的同时，必须清醒核对以下三个不可避免的副作用：</p>
+<ol>
+<li><strong>Y 电容安全漏电流红线</strong>：增大 $C_Y$ 虽然能立竿见影压低共模噪声，但工频交流漏电流 $I_{\text{leak}} &#x3D; 2\pi f_{\text{line}} C_Y V_{\text{ac}}$ 随之线性增加。消费&#x2F;IT 设备（如 IEC 62368-1）与医疗设备（IEC 60601-1）对接触漏电流有严格上限，超标会导致安规测试直接不过（医疗 BF&#x2F;CF 类甚至只能用极小 $C_Y$ 或彻底取消）。</li>
+<li><strong>未阻尼输入滤波器的系统振荡（Middlebrook 判据）</strong>：按照 TI <code>SNVA489</code> 警告，若直接加高 Q 值 LC 滤波器而没有阻尼，滤波器输出阻抗在谐振点会急剧飙升，与开关电源的负阻输入特性相交引发系统低频自激振荡。<strong>工程上必须在母线端保留具备一定 ESR 的电解电容，或为小电容并联 RC 阻尼支路。</strong></li>
+<li><strong>驱动电阻 $R_g$ 降噪与效率&#x2F;热平衡的博弈</strong>：在暗室通过把 MOSFET 驱动电阻 $R_g$ 从 $2.2\ \Omega$ 调大到 $10\ \Omega$ 确实能压低 15 MHz 尖峰，但开关损耗同步暴涨，务必复测满载开关管温升与结温裕量。</li>
+</ol>
+<hr>
+<h2 id="参考资料"><a href="#参考资料" class="headerlink" title="参考资料"></a>参考资料</h2><ol>
+<li><strong>CISPR 32 &#x2F; EN 55032</strong>: <em>Electromagnetic compatibility of multimedia equipment — Emission requirements</em>（Class B 传导发射 150 kHz – 30 MHz QP&#x2F;AV 限值出处）。</li>
+<li><strong>Texas Instruments SNVA489</strong>: <em>An Input Filter Design Guide for Switching Power Supplies</em>（差模&#x2F;共模截止频率公式与输入滤波器阻尼稳定性准则）。</li>
+<li>本系列前作联动：<ul>
+<li><a href="https://ljj897.github.io/2026/12/06/power-magnetics-inductor-transformer-design/">开关电源磁性元件实战：三明治绕法与层间共模电容 EMI 权衡</a></li>
+<li><a href="https://ljj897.github.io/2026/12/05/sic-gan-gate-drive-miller-clamp/">SiC&#x2F;GaN 门极驱动与米勒钳位防误导通实战</a></li>
+</ul>
+</li>
+</ol>
+</article><div class="post-copyright"><div class="post-copyright__author"><span class="post-copyright-meta"><i class="fas fa-circle-user fa-fw"></i>文章作者: </span><span class="post-copyright-info"><a href="https://ljj897.github.io">林俊杰</a></span></div><div class="post-copyright__type"><span class="post-copyright-meta"><i class="fas fa-square-arrow-up-right fa-fw"></i>文章链接: </span><span class="post-copyright-info"><a href="https://ljj897.github.io/2026/12/08/power-emi-emc-conducted-radiated-design/">https://ljj897.github.io/2026/12/08/power-emi-emc-conducted-radiated-design/</a></span></div><div class="post-copyright__notice"><span class="post-copyright-meta"><i class="fas fa-circle-exclamation fa-fw"></i>版权声明: </span><span class="post-copyright-info">本博客所有文章除特别声明外，均采用 <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/" target="_blank">CC BY-NC-SA 4.0</a> 许可协议。转载请注明来自 <a href="https://ljj897.github.io" target="_blank">陀飞轮@BLOG</a>！</span></div></div><div class="tag_share"><div class="post-meta__tag-list"><a class="post-meta__tags" href="/tags/%E6%95%B0%E5%AD%97%E7%94%B5%E6%BA%90/">数字电源</a><a class="post-meta__tags" href="/tags/%E5%BC%80%E5%85%B3%E7%94%B5%E6%BA%90/">开关电源</a><a class="post-meta__tags" href="/tags/EMI%E6%95%B4%E6%94%B9/">EMI整改</a><a class="post-meta__tags" href="/tags/EMC%E8%AE%BE%E8%AE%A1/">EMC设计</a><a class="post-meta__tags" href="/tags/%E5%85%B1%E6%A8%A1%E7%94%B5%E6%84%9F/">共模电感</a><a class="post-meta__tags" href="/tags/PCB%E5%B8%83%E5%B1%80/">PCB布局</a></div><div class="post_share"><div class="social-share" data-image="/2026/12/08/power-emi-emc-conducted-radiated-design/gif1_cm_dm_noise_paths.gif" data-sites="facebook,twitter,wechat,weibo,qq"></div><link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/butterfly-extsrc@1.1.3/sharejs/dist/css/share.min.css" media="print" onload="this.media='all'"><script src="https://cdn.jsdelivr.net/npm/butterfly-extsrc@1.1.3/sharejs/dist/js/social-share.min.js" defer></script></div></div><nav class="pagination-post" id="pagination"><div class="next-post pull-full"><a href="/2026/12/07/digital-power-totem-pole-pfc/" title="数字图腾柱无桥 PFC 实战：砍掉整流桥、GaN 反向恢复与过零电流尖刺消除"><img class="cover" src="/2026/12/07/digital-power-totem-pole-pfc/gif1_zero_cross_spike_fix.gif" onerror="onerror=null;src='/img/404.jpg'" alt="cover of next post"><div class="pagination-info"><div class="label">下一篇</div><div class="next_info">数字图腾柱无桥 PFC 实战：砍掉整流桥、GaN 反向恢复与过零电流尖刺消除</div></div></a></div></nav><div class="relatedPosts"><div class="headline"><i class="fas fa-thumbs-up fa-fw"></i><span>相关推荐</span></div><div class="relatedPosts-list"><div><a href="/2026/12/06/digital-power-llc-resonant-converter/" title="数字电源 LLC 谐振变换器实战：FHA 基波分析、增益曲线调参与 ZVS 软开关条件"><img class="cover" src="/2026/12/06/digital-power-llc-resonant-converter/gif1_llc_gain_curve.gif" alt="cover"><div class="content is-center"><div class="date"><i class="far fa-calendar-alt fa-fw"></i> 2026-12-06</div><div class="title">数字电源 LLC 谐振变换器实战：FHA 基波分析、增益曲线调参与 ZVS 软开关条件</div></div></a></div><div><a href="/2026/12/07/digital-power-totem-pole-pfc/" title="数字图腾柱无桥 PFC 实战：砍掉整流桥、GaN 反向恢复与过零电流尖刺消除"><img class="cover" src="/2026/12/07/digital-power-totem-pole-pfc/gif1_zero_cross_spike_fix.gif" alt="cover"><div class="content is-center"><div class="date"><i class="far fa-calendar-alt fa-fw"></i> 2026-12-07</div><div class="title">数字图腾柱无桥 PFC 实战：砍掉整流桥、GaN 反向恢复与过零电流尖刺消除</div></div></a></div><div><a href="/2026/12/06/power-magnetics-inductor-transformer-design/" title="开关电源磁性元件实战：电感防饱和、气隙计算与高频变压器设计（AP 法 + 趋肤效应 + 三明治绕法）"><img class="cover" src="/2026/12/06/power-magnetics-inductor-transformer-design/gif1_bh_saturation.gif" alt="cover"><div class="content is-center"><div class="date"><i class="far fa-calendar-alt fa-fw"></i> 2026-12-06</div><div class="title">开关电源磁性元件实战：电感防饱和、气隙计算与高频变压器设计（AP 法 + 趋肤效应 + 三明治绕法）</div></div></a></div><div><a href="/2026/11/29/digital-power-anti-windup-pid/" title="数字电源控制基石：抗积分饱和 PID 与位置&#x2F;增量式算法深度对比（附 C 语言精华实现）"><img class="cover" src="/2026/11/29/digital-power-anti-windup-pid/fig4_antiwindup_sim.png" alt="cover"><div class="content is-center"><div class="date"><i class="far fa-calendar-alt fa-fw"></i> 2026-11-29</div><div class="title">数字电源控制基石：抗积分饱和 PID 与位置&#x2F;增量式算法深度对比（附 C 语言精华实现）</div></div></a></div><div><a href="/2026/12/03/digital-power-dual-loop-control/" title="数字电源双闭环控制全解：电压外环 + 电流内环、Type II&#x2F;III 零极点补偿与前馈解耦（附 C 语言 ISR 实战）"><img class="cover" src="/2026/12/03/digital-power-dual-loop-control/fig4_bode_type2_type3.png" alt="cover"><div class="content is-center"><div class="date"><i class="far fa-calendar-alt fa-fw"></i> 2026-12-03</div><div class="title">数字电源双闭环控制全解：电压外环 + 电流内环、Type II&#x2F;III 零极点补偿与前馈解耦（附 C 语言 ISR 实战）</div></div></a></div><div><a href="/2026/11/30/digital-power-sogi-pll/" title="单相锁相环 SOGI-PLL 原理与 C 语言离散化：为什么电网畸变时过零检测会彻底失效？"><img class="cover" src="/2026/11/30/digital-power-sogi-pll/fig4_pll_sim_comparison.png" alt="cover"><div class="content is-center"><div class="date"><i class="far fa-calendar-alt fa-fw"></i> 2026-11-30</div><div class="title">单相锁相环 SOGI-PLL 原理与 C 语言离散化：为什么电网畸变时过零检测会彻底失效？</div></div></a></div></div></div></div><div class="aside-content" id="aside-content"><div class="card-widget card-info"><div class="is-center"><div class="avatar-img"><img src="/img/me.png" onerror="this.onerror=null;this.src='/img/friend_404.gif'" alt="avatar"/></div><div class="author-info__name">林俊杰</div><div class="author-info__description">carpe diem</div></div><div class="card-info-data site-data is-center"><a href="/archives/"><div class="headline">文章</div><div class="length-num">20</div></a><a href="/tags/"><div class="headline">标签</div><div class="length-num">58</div></a><a href="/categories/"><div class="headline">分类</div><div class="length-num">6</div></a></div><a id="card-info-btn" target="_blank" rel="noopener" href="https://github.com/ljj897"><i class="fab fa-github"></i><span>Follow Me</span></a><div class="card-info-social-icons is-center"><a class="social-icon" href="https://github.com/" target="_blank" title="Github"><i class="fab fa-github"></i></a><a class="social-icon" href="https://blog.csdn.net/" target="_blank" title="CSDN"><i class="fa fa-book-open"></i></a><a class="social-icon" href="mailto:1543388061@qq.com" target="_blank" title="Email"><i class="fas fa-envelope-open-text"></i></a></div></div><div class="card-widget card-announcement"><div class="item-headline"><i class="fas fa-bullhorn fa-shake"></i><span>公告</span></div><div class="announcement_content">This is my Blog</div></div><div class="sticky_layout"><div class="card-widget" id="card-toc"><div class="item-headline"><i class="fas fa-stream"></i><span>目录</span><span class="toc-percentage"></span></div><div class="toc-content"><ol class="toc"><li class="toc-item toc-level-2"><a class="toc-link" href="#%E4%B8%80%E3%80%81%E4%BC%A0%E5%AF%BC-EMI-%E7%9A%84%E4%B8%A4%E6%9D%A1%E7%8B%AC%E7%AB%8B%E8%B7%AF%E5%BE%84%EF%BC%9A%E5%B7%AE%E6%A8%A1%EF%BC%88DM%EF%BC%89%E4%B8%8E%E5%85%B1%E6%A8%A1%EF%BC%88CM%EF%BC%89"><span class="toc-number">1.</span> <span class="toc-text">一、传导 EMI 的两条独立路径：差模（DM）与共模（CM）</span></a><ol class="toc-child"><li class="toc-item toc-level-3"><a class="toc-link" href="#%E5%8A%A8%E5%9B%BE%E5%8A%A8%E6%80%81%E6%8B%86%E8%A7%A3%EF%BC%9A%E5%AE%83%E5%9C%A8%E6%80%8E%E4%B9%88%E5%8F%98%EF%BC%9F%E4%B8%BA%E4%BB%80%E4%B9%88%E8%BF%99%E6%A0%B7%E5%8F%98%EF%BC%9F"><span class="toc-number">1.1.</span> <span class="toc-text">动图动态拆解：它在怎么变？为什么这样变？</span></a></li></ol></li><li class="toc-item toc-level-2"><a class="toc-link" href="#%E4%BA%8C%E3%80%81%E7%9C%8B%E6%87%82-LISN-%E9%A2%91%E8%B0%B1%E5%9B%BE%EF%BC%9A30-%E7%A7%92%E5%AE%9A%E4%BD%8D%E8%B6%85%E6%A0%87%E9%A2%91%E6%AE%B5%E8%B0%81%E8%83%8C%E9%94%85"><span class="toc-number">2.</span> <span class="toc-text">二、看懂 LISN 频谱图：30 秒定位超标频段谁背锅</span></a></li><li class="toc-item toc-level-2"><a class="toc-link" href="#%E4%B8%89%E3%80%81%E4%B8%BA%E4%BB%80%E4%B9%88%E2%80%9C%E5%A0%86%E5%A4%A7%E7%94%B5%E5%AE%B9%E2%80%9D%E8%BF%87%E4%B8%8D%E4%BA%86%E9%AB%98%E9%A2%91-EMI%EF%BC%9FSRF-%E4%B8%8E%E5%AF%84%E7%94%9F%E7%94%B5%E5%AE%B9%E9%99%B7%E9%98%B1"><span class="toc-number">3.</span> <span class="toc-text">三、为什么“堆大电容”过不了高频 EMI？SRF 与寄生电容陷阱</span></a></li><li class="toc-item toc-level-2"><a class="toc-link" href="#%E5%9B%9B%E3%80%81%E6%9C%80%E5%90%8E-10-dB-%E7%9A%84%E8%83%9C%E8%B4%9F%E6%89%8B%EF%BC%9APCB-%E7%83%AD%E5%9B%9E%E8%B7%AF%E4%B8%8E%E6%BB%A4%E6%B3%A2%E5%99%A8%E7%9A%84%E2%80%9C%E7%89%A9%E7%90%86%E9%9A%94%E7%A6%BB%E2%80%9D"><span class="toc-number">4.</span> <span class="toc-text">四、最后 10 dB 的胜负手：PCB 热回路与滤波器的“物理隔离”</span></a></li><li class="toc-item toc-level-2"><a class="toc-link" href="#%E4%BA%94%E3%80%81%E5%B7%A5%E7%A8%8B%E6%9D%83%E8%A1%A1%E4%B8%8E%E9%99%90%E5%88%B6%EF%BC%9AEMI-%E6%95%B4%E6%94%B9%E7%9A%84%E4%B8%89%E4%B8%AA%E2%80%9C%E5%89%AF%E4%BD%9C%E7%94%A8%E2%80%9D"><span class="toc-number">5.</span> <span class="toc-text">五、工程权衡与限制：EMI 整改的三个“副作用”</span></a></li><li class="toc-item toc-level-2"><a class="toc-link" href="#%E5%8F%82%E8%80%83%E8%B5%84%E6%96%99"><span class="toc-number">6.</span> <span class="toc-text">参考资料</span></a></li></ol></div></div><div class="card-widget card-recent-post"><div class="item-headline"><i class="fas fa-history"></i><span>最新文章</span></div><div class="aside-list"><div class="aside-list-item"><a class="thumbnail" href="/2026/12/08/power-emi-emc-conducted-radiated-design/" title="电源 EMI/EMC 整改实战：共模差模分离、LISN 频谱定位与滤波器/PCB 降噪设计"><img src="/2026/12/08/power-emi-emc-conducted-radiated-design/gif1_cm_dm_noise_paths.gif" onerror="this.onerror=null;this.src='/img/404.jpg'" alt="电源 EMI/EMC 整改实战：共模差模分离、LISN 频谱定位与滤波器/PCB 降噪设计"/></a><div class="content"><a class="title" href="/2026/12/08/power-emi-emc-conducted-radiated-design/" title="电源 EMI/EMC 整改实战：共模差模分离、LISN 频谱定位与滤波器/PCB 降噪设计">电源 EMI/EMC 整改实战：共模差模分离、LISN 频谱定位与滤波器/PCB 降噪设计</a><time datetime="2026-12-08T14:25:00.000Z" title="发表于 2026-12-08 22:25:00">2026-12-08</time></div></div><div class="aside-list-item"><a class="thumbnail" href="/2026/12/07/digital-power-totem-pole-pfc/" title="数字图腾柱无桥 PFC 实战：砍掉整流桥、GaN 反向恢复与过零电流尖刺消除"><img src="/2026/12/07/digital-power-totem-pole-pfc/gif1_zero_cross_spike_fix.gif" onerror="this.onerror=null;this.src='/img/404.jpg'" alt="数字图腾柱无桥 PFC 实战：砍掉整流桥、GaN 反向恢复与过零电流尖刺消除"/></a><div class="content"><a class="title" href="/2026/12/07/digital-power-totem-pole-pfc/" title="数字图腾柱无桥 PFC 实战：砍掉整流桥、GaN 反向恢复与过零电流尖刺消除">数字图腾柱无桥 PFC 实战：砍掉整流桥、GaN 反向恢复与过零电流尖刺消除</a><time datetime="2026-12-07T14:55:00.000Z" title="发表于 2026-12-07 22:55:00">2026-12-07</time></div></div><div class="aside-list-item"><a class="thumbnail" href="/2026/12/06/digital-power-llc-resonant-converter/" title="数字电源 LLC 谐振变换器实战：FHA 基波分析、增益曲线调参与 ZVS 软开关条件"><img src="/2026/12/06/digital-power-llc-resonant-converter/gif1_llc_gain_curve.gif" onerror="this.onerror=null;this.src='/img/404.jpg'" alt="数字电源 LLC 谐振变换器实战：FHA 基波分析、增益曲线调参与 ZVS 软开关条件"/></a><div class="content"><a class="title" href="/2026/12/06/digital-power-llc-resonant-converter/" title="数字电源 LLC 谐振变换器实战：FHA 基波分析、增益曲线调参与 ZVS 软开关条件">数字电源 LLC 谐振变换器实战：FHA 基波分析、增益曲线调参与 ZVS 软开关条件</a><time datetime="2026-12-06T11:20:00.000Z" title="发表于 2026-12-06 19:20:00">2026-12-06</time></div></div><div class="aside-list-item"><a class="thumbnail" href="/2026/12/06/power-magnetics-inductor-transformer-design/" title="开关电源磁性元件实战：电感防饱和、气隙计算与高频变压器设计（AP 法 + 趋肤效应 + 三明治绕法）"><img src="/2026/12/06/power-magnetics-inductor-transformer-design/gif1_bh_saturation.gif" onerror="this.onerror=null;this.src='/img/404.jpg'" alt="开关电源磁性元件实战：电感防饱和、气隙计算与高频变压器设计（AP 法 + 趋肤效应 + 三明治绕法）"/></a><div class="content"><a class="title" href="/2026/12/06/power-magnetics-inductor-transformer-design/" title="开关电源磁性元件实战：电感防饱和、气隙计算与高频变压器设计（AP 法 + 趋肤效应 + 三明治绕法）">开关电源磁性元件实战：电感防饱和、气隙计算与高频变压器设计（AP 法 + 趋肤效应 + 三明治绕法）</a><time datetime="2026-12-06T04:45:00.000Z" title="发表于 2026-12-06 12:45:00">2026-12-06</time></div></div><div class="aside-list-item"><a class="thumbnail" href="/2026/12/05/sic-gan-gate-drive-miller-clamp/" title="SiC / GaN 宽禁带门极驱动与防炸管实战：米勒效应、有源钳位、负压关断与 Kelvin 源极（附 3 组动态拆解 GIF）"><img src="/2026/12/05/sic-gan-gate-drive-miller-clamp/gif1_miller_false_turnon.gif" onerror="this.onerror=null;this.src='/img/404.jpg'" alt="SiC / GaN 宽禁带门极驱动与防炸管实战：米勒效应、有源钳位、负压关断与 Kelvin 源极（附 3 组动态拆解 GIF）"/></a><div class="content"><a class="title" href="/2026/12/05/sic-gan-gate-drive-miller-clamp/" title="SiC / GaN 宽禁带门极驱动与防炸管实战：米勒效应、有源钳位、负压关断与 Kelvin 源极（附 3 组动态拆解 GIF）">SiC / GaN 宽禁带门极驱动与防炸管实战：米勒效应、有源钳位、负压关断与 Kelvin 源极（附 3 组动态拆解 GIF）</a><time datetime="2026-12-05T12:46:00.000Z" title="发表于 2026-12-05 20:46:00">2026-12-05</time></div></div></div></div></div></div></main><footer id="footer" style="background-image: url('/img/bg.jpg')"><div id="footer-wrap"><div class="copyright">&copy;2020 - 2026 By 林俊杰</div><div class="footer_custom_text"><p><a style="margin-inline:5px" target="_blank" href="https://hexo.io/"><img src="https://img.shields.io/badge/Frame-Hexo-blue?style=flat&logo=hexo" title="博客框架为 Hexo" alt="HEXO"></a><a style="margin-inline:5px" target="_blank" href="https://butterfly.js.org/"><img src="https://img.shields.io/badge/Theme-Butterfly-6513df?style=flat&logo=bitdefender" title="主题采用 Butterfly" alt="Butterfly"></a><a style="margin-inline:5px" target="_blank" href="https://www.jsdelivr.com/"><img src="https://img.shields.io/badge/CDN-jsDelivr-orange?style=flat&logo=jsDelivr" title="本站使用 Jsdelivr 为静态资源提供CDN加速" alt="Jsdelivr"></a><a style="margin-inline:5px" target="_blank" href="https://github.com/"><img src="https://img.shields.io/badge/Source-Github-d021d6?style=flat&logo=GitHub" title="本站项目由 GitHub 托管" alt="GitHub"></a><a style="margin-inline:5px" target="_blank" href="http://creativecommons.org/licenses/by-nc-sa/4.0/"><img src="https://img.shields.io/badge/Copyright-BY--NC--SA%204.0-d42328?style=flat&logo=Claris" alt="img" title="本站采用知识共享署名-非商业性使用-相同方式共享4.0国际许可协议进行许可"></a></p></div></div></footer></div><div id="rightside"><div id="rightside-config-hide"><button id="readmode" type="button" title="阅读模式"><i class="fas fa-book-open"></i></button><button id="darkmode" type="button" title="浅色和深色模式转换"><i class="fas fa-adjust"></i></button><button id="hide-aside-btn" type="button" title="单栏和双栏切换"><i class="fas fa-arrows-alt-h"></i></button></div><div id="rightside-config-show"><button id="rightside-config" type="button" title="设置"><i class="fas fa-cog fa-spin"></i></button><button class="close" id="mobile-toc-button" type="button" title="目录"><i class="fas fa-list-ul"></i></button><button id="go-up" type="button" title="回到顶部"><span class="scroll-percent"></span><i class="fas fa-arrow-up"></i></button></div></div><div><script src="/js/utils.js?v=4.13.0"></script><script src="/js/main.js?v=4.13.0"></script><script src="https://cdn.jsdelivr.net/npm/@fancyapps/ui@5.0.33/dist/fancybox/fancybox.umd.min.js"></script><div class="js-pjax"><script>if (!window.MathJax) {
+  window.MathJax = {
+    tex: {
+      inlineMath: [['$', '$'], ['\\(', '\\)']],
+      tags: 'ams'
+    },
+    chtml: {
+      scale: 1.1
+    },
+    options: {
+      renderActions: {
+        findScript: [10, doc => {
+          for (const node of document.querySelectorAll('script[type^="math/tex"]')) {
+            const display = !!node.type.match(/; *mode=display/)
+            const math = new doc.options.MathItem(node.textContent, doc.inputJax[0], display)
+            const text = document.createTextNode('')
+            node.parentNode.replaceChild(text, node)
+            math.start = {node: text, delim: '', n: 0}
+            math.end = {node: text, delim: '', n: 0}
+            doc.math.push(math)
+          }
+        }, '']
+      }
+    }
+  }
+  
+  const script = document.createElement('script')
+  script.src = '/js/tex-svg.min.js'
+  script.id = 'MathJax-script'
+  script.async = true
+  document.head.appendChild(script)
+} else {
+  MathJax.startup.document.state(0)
+  MathJax.texReset()
+  MathJax.typesetPromise()
+}</script></div><div class="aplayer no-destroy" data-id="10051718332" data-server="netease" data-type="playlist" data-order="list" data-fixed="true" data-preload="auto" data-autoplay="false" data-mutex="true"></div><script id="canvas_nest" defer="defer" color="0,0,255" opacity="0.7" zIndex="-1" count="99" mobile="false" src="https://cdn.jsdelivr.net/npm/butterfly-extsrc@1.1.3/dist/canvas-nest.min.js"></script><script src="https://cdn.jsdelivr.net/npm/butterfly-extsrc@1.1.3/dist/activate-power-mode.min.js"></script><script>POWERMODE.colorful = true;
+POWERMODE.shake = true;
+POWERMODE.mobile = true;
+document.body.addEventListener('input', POWERMODE);
+</script><link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/aplayer@1.10.1/dist/APlayer.min.css" media="print" onload="this.media='all'"><script src="https://cdn.jsdelivr.net/npm/aplayer@1.10.1/dist/APlayer.min.js"></script><script src="https://cdn.jsdelivr.net/npm/butterfly-extsrc@1.1.3/metingjs/dist/Meting.min.js"></script><script async data-pjax src="//busuanzi.ibruce.info/busuanzi/2.3/busuanzi.pure.mini.js"></script><div id="local-search"><div class="search-dialog"><nav class="search-nav"><span class="search-dialog-title">搜索</span><span id="loading-status"></span><button class="search-close-button"><i class="fas fa-times"></i></button></nav><div class="is-center" id="loading-database"><i class="fas fa-spinner fa-pulse"></i><span>  数据库加载中</span></div><div class="search-wrap"><div id="local-search-input"><div class="local-search-box"><input class="local-search-box--input" placeholder="搜索文章" type="text"/></div></div><hr/><div id="local-search-results"></div><div id="local-search-stats-wrap"></div></div></div><div id="search-mask"></div><script src="/js/search/local-search.js?v=4.13.0"></script></div></div></body></html>
