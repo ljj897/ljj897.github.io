@@ -4,6 +4,41 @@
   
     
     <entry>
+      <title>双向隔离 DC-DC 核心：DAB 双有源桥移相控制、回流功率优化与 ZVS 软开关实战</title>
+      <link href="/2026/12/12/digital-power-dab-phase-shift-control/"/>
+      <url>/2026/12/12/digital-power-dab-phase-shift-control/</url>
+      
+        <content type="html"><![CDATA[<p>在光储充一体化 PCS（储能变流器）、双向车载充电机（OBC）与高压直流充电桩中，<strong>DAB（Dual Active Bridge，双有源全桥）</strong> 是实现<strong>隔离型双向能量流</strong>的主力拓扑之一。</p><p>相比单向优势明显的 <a href="https://ljj897.github.io/2026/12/06/digital-power-llc-resonant-converter/">LLC 谐振变换器</a>，DAB 原副边采用完全对称的全桥结构，不需要复杂的反向切模式逻辑：只要调节原边方波 $v_{ab}$ 与副边方波 $v_{cd}$ 之间的**移相角 $D$**，就能连续、平滑地控制功率大小与方向（正向给电池充电、反向向电网&#x2F;母线馈电）。</p><p>但在宽电池电压范围（例如 $350\sim 500\text{ V}$ 电池对接固定 $800\text{ V}$ 母线）下，最简单的<strong>单移相控制（SPS）</strong>会出现两个棘手问题：<strong>轻载 ZVS 软开关丢失</strong>与<strong>回流功率（Backflow Power）剧增</strong>。本文参考 <strong>TI <code>TIDA-010054</code></strong> 参考设计，系统拆解 DAB 的功率方程、ZVS 边界地图、EPS 扩展移相优化以及 MCU 移相寄存器的防磁偏实现。</p><hr><h2 id="一、DAB-对称拓扑与单移相（SPS）双向功率方程"><a href="#一、DAB-对称拓扑与单移相（SPS）双向功率方程" class="headerlink" title="一、DAB 对称拓扑与单移相（SPS）双向功率方程"></a>一、DAB 对称拓扑与单移相（SPS）双向功率方程</h2><p>DAB 的核心物理模型非常简洁：原边全桥与副边全桥各自输出 $50%$ 占空比方波，中间串联一颗储能电感 $L$（由外置谐振&#x2F;储能电感与变压器漏感组成）和变比为 $1:n$ 的高频隔离变压器。</p><p><img src="/2026/12/12/digital-power-dab-phase-shift-control/fig1_dab_topology_power_curve.png" alt="DAB 拓扑结构与 SPS 双向传输功率曲线"></p><p>设归一化移相角为 $D &#x3D; \frac{\phi}{\pi} \in [-0.5, +0.5]$（$\phi$ 为弧度），参考 TI <code>TIDA-010054</code> 推导，SPS 控制下的有功传输功率为：<br>$$P &#x3D; \frac{n \cdot V_p \cdot V_s \cdot D \cdot (1 - |D|)}{2 , f_{\text{sw}} , L}$$</p><p>从这条公式和右图曲线可以立刻读出三个工程要点：</p><ol><li><strong>天然双向无缝切换</strong>：$D &gt; 0$ 时原边超前副边，能量从 $V_p \to V_s$；$D &lt; 0$ 时副边超前原边，能量自动反转从 $V_s \to V_p$，过零点连续可导。</li><li><strong>控制死区上限 $|D| \le 0.5$<strong>：在 $D &#x3D; \pm 0.5$（即 $\pm 90^\circ$）处传输功率达到最大；若控制环路失控把 $|D|$ 推过 $0.5$，功率不仅不再增加反而开始下降，</strong>导致闭环正反馈飞车</strong>！工程上固件必须把移相角严格限幅在 $[-0.48, +0.48]$ 内。</li><li><strong>串联电感 $L$ 的双刃剑</strong>：电感 $L$ 越小，相同移相角能传输的峰值功率越大；但 $L$ 过小会导致电流斜率过陡，轻载时移相角分辨率受限且峰值电流纹波偏大。</li></ol><hr><h2 id="二、为什么电压失配（-M-ne-1-）会引发回流功率与-ZVS-丢失？"><a href="#二、为什么电压失配（-M-ne-1-）会引发回流功率与-ZVS-丢失？" class="headerlink" title="二、为什么电压失配（$M \ne 1$）会引发回流功率与 ZVS 丢失？"></a>二、为什么电压失配（$M \ne 1$）会引发回流功率与 ZVS 丢失？</h2><p>在实际储能或充电场景中，电池电压 $V_s$ 会随着 SOC 从空电到满电大幅波动，导致折算到原边的电压传输比 $M &#x3D; \frac{n \cdot V_s}{V_p}$ 偏离理想匹配点 $1.0$。</p><p>下面这张动图直接展示了移相角固定在轻中载 $D &#x3D; 0.22$ 时，电压比 $M$ 从 $1.0$ 跌落到 $0.55$ 过程中电感电流与瞬时功率的物理变化：</p><p><img src="/2026/12/12/digital-power-dab-phase-shift-control/gif1_dab_sps_vs_eps.gif" alt="DAB 单移相电压失配演化与回流功率"></p><h3 id="动图动态拆解：它在怎么变？为什么这样变？"><a href="#动图动态拆解：它在怎么变？为什么这样变？" class="headerlink" title="动图动态拆解：它在怎么变？为什么这样变？"></a>动图动态拆解：它在怎么变？为什么这样变？</h3><ol><li><strong>电压匹配状态（初始绿色阶段 <code>$M = 1.00$</code>）</strong>：<ul><li>由于 $n V_s &#x3D; V_p$，在原边与副边方波同向重叠的平顶阶段，电感两端压差 $v_{ab} - n v_{cd} &#x3D; 0$，电流 $i_L(t)$ 几乎保持平坦平顶波。</li><li>下方波形几乎全部落在绿色正向功率区（$v_{ab} \cdot i_L &gt; 0$），<strong>红色回流功率区（能量从副边倒灌回原边电容）占比极低</strong>，同时在换流点 $t&#x3D;0$ 和 $t&#x3D;D$ 处电流极性完全满足双侧全桥 ZVS 要求。</li></ul></li><li><strong>电压失配恶化（黄色至红色阶段 <code>$M = 0.80 \to 0.55$</code>）</strong>：<ul><li>随着 $M$ 跌破 $0.6$，电感在平顶区间承受持续的正向压差 $(V_p - n V_s)$，导致电流波形严重倾斜成“尖峰三角”。</li><li><strong>恶果一（回流环流激增）</strong>：在半周期前半段与换流过渡区，出现大片红色阴影区（$v_{ab} \cdot i_L &lt; 0$）——<strong>这部分电流不做有用功，只在变压器与开关管之间来回空转，拉高 RMS 导通损耗与磁芯铜损！</strong></li><li><strong>恶果二（副边丢失 ZVS）</strong>：在 $t &#x3D; D$ 副边开关管换流瞬间（图中圆点标记），电流 $i_L(D)$ 从正值跌破零点变成负值，<strong>副边桥臂彻底失去 ZVS 零电压开通条件</strong>，进入硬开关状态。</li></ul></li></ol><hr><h2 id="三、ZVS-软开关边界地图与-EPS-扩展移相优化"><a href="#三、ZVS-软开关边界地图与-EPS-扩展移相优化" class="headerlink" title="三、ZVS 软开关边界地图与 EPS 扩展移相优化"></a>三、ZVS 软开关边界地图与 EPS 扩展移相优化</h2><p>把上述电流过零条件写成解析不等式，就能画出工程设计必备的 <strong>ZVS 边界地图（Voltage Ratio $M$ vs Phase Shift $D$）</strong>：</p><p><img src="/2026/12/12/digital-power-dab-phase-shift-control/fig2_dab_zvs_boundary.png" alt="DAB 单移相 ZVS 软开关边界地图"></p><p>以正向传输（$D &gt; 0$）为例，基于 TI <code>TIDA-010054</code> 边界电流推导：</p><ul><li>**副边 ZVS 下限（$M &lt; 1$ 时受限）**：$D &gt; \frac{1 - M}{2}$</li><li><strong>原边 ZVS 下限（$M &gt; 1$ 时受限）</strong>：$D &gt; \frac{M - 1}{2M}$</li></ul><p><strong>如何破解轻载 + 失配区的硬开关与回流环流？</strong><br>答案就是 TI <code>TIDA-010054</code> 在 <code>C2000</code> 固件中采用的 <strong>EPS（Extended Phase Shift，扩展移相控制）</strong>：</p><ul><li>在外移相角 $D$（控制功率传输）之外，再给高压侧（或低压侧）全桥的左右两臂增加一个<strong>内移相角 $D_1$<strong>，把原来的两电平方波变成</strong>带零电平平台的三电平准方波</strong>。</li><li>多出一个控制自由度 $D_1$ 后，可以在电压失配区间刻意把电感两端压差调零、削平回流电流尖峰，从而大幅压低 RMS 环流，并把 ZVS 安全区向轻载方向大幅拓宽。</li></ul><hr><h2 id="四、数字控制闭环与-MCU-移相寄存器避坑"><a href="#四、数字控制闭环与-MCU-移相寄存器避坑" class="headerlink" title="四、数字控制闭环与 MCU 移相寄存器避坑"></a>四、数字控制闭环与 MCU 移相寄存器避坑</h2><p>在 <code>C2000 TMS320F280049</code> 或 <code>STM32G4</code>（HRTIM）上实现数字 DAB 控制时，控制架构与底层寄存器更新时序同样重要：</p><p><img src="/2026/12/12/digital-power-dab-phase-shift-control/fig3_dab_control_c2000.png" alt="数字 DAB 闭环控制与 MCU 移相寄存器架构"></p><p>实战中固件最容易踩的坑是<strong>异步改写相位寄存器导致变压器直流偏磁（DC Bias）</strong>：</p><ul><li>如果在 PWM 计数周期中途直接修改从机定时器的 <code>TBPHS</code>（相位寄存器），会瞬间拉长或截断当前这半个周期的脉冲宽度，导致正负半周伏秒积不对称。只需几个周期的累积，高频变压器就会直接磁饱和炸管！</li><li><strong>必须开启 <code>TBPHS</code> 影子寄存器（Shadow Mode），并强制在主定时器计数器归零事件（<code>CTR = 0</code>）时统一同步装载</strong>。</li></ul><p>以下是一段精简的 <code>C2000</code> 移相角限幅与 <code>TBPHS</code> 影子寄存器更新逻辑示例（65 kHz 控制环 ISR）：</p><figure class="highlight c"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br></pre></td><td class="code"><pre><span class="line"><span class="comment">// 65 kHz DAB 电流/电压环 ISR 移相更新片段 (C2000 F28004x 风格, 2026-12)</span></span><br><span class="line"><span class="comment">// D_cmd 为控制器输出的归一化移相角，prd_half 为半周期计数 TBPRD/2</span></span><br><span class="line"><span class="type">static</span> <span class="keyword">inline</span> <span class="type">void</span> <span class="title function_">dab_update_phase_shift</span><span class="params">(<span class="type">float</span> D_cmd, <span class="type">uint16_t</span> prd_half)</span></span><br><span class="line">&#123;</span><br><span class="line">    <span class="comment">// 1. 严格限幅在 [-0.48, +0.48]，防止超过 ±0.5 引发功率曲线反转飞车</span></span><br><span class="line">    <span class="keyword">if</span> (D_cmd &gt;  <span class="number">0.48f</span>) D_cmd =  <span class="number">0.48f</span>;</span><br><span class="line">    <span class="keyword">if</span> (D_cmd &lt; <span class="number">-0.48f</span>) D_cmd = <span class="number">-0.48f</span>;</span><br><span class="line"></span><br><span class="line">    <span class="type">uint16_t</span> tbphs_val = (<span class="type">uint16_t</span>)(fabsf(D_cmd) * (<span class="type">float</span>)prd_half);</span><br><span class="line"></span><br><span class="line">    <span class="comment">// 2. 根据 D_cmd 符号切换超前/滞后方向 (由硬件影子寄存器在 CTR=0 同步装载)</span></span><br><span class="line">    <span class="keyword">if</span> (D_cmd &gt;= <span class="number">0.0f</span>) &#123;</span><br><span class="line">        EPwm2Regs.TBCTL.bit.PHSDIR = TB_DOWN; <span class="comment">// 原边超前副边 (正向充电)</span></span><br><span class="line">    &#125; <span class="keyword">else</span> &#123;</span><br><span class="line">        EPwm2Regs.TBCTL.bit.PHSDIR = TB_UP;   <span class="comment">// 副边超前原边 (反向馈电)</span></span><br><span class="line">    &#125;</span><br><span class="line">    EPwm2Regs.TBPHS.bit.TBPHS = tbphs_val;    <span class="comment">// 仅写入 Shadow，CTR=0 才生效防磁偏</span></span><br><span class="line">&#125;</span><br></pre></td></tr></table></figure><hr><h2 id="五、工程权衡与选型边界：什么时候不该选-DAB？"><a href="#五、工程权衡与选型边界：什么时候不该选-DAB？" class="headerlink" title="五、工程权衡与选型边界：什么时候不该选 DAB？"></a>五、工程权衡与选型边界：什么时候不该选 DAB？</h2><p>虽然 DAB 在双向隔离领域十分强大，但工程上仍有明确的适用边界：</p><ol><li><strong>单向供电且输入&#x2F;输出电压较稳定</strong>：优先选 <strong>LLC 谐振变换器</strong>。LLC 原边只需半桥（2 颗开关管），副边只需同步整流或二极管，器件数量只有 DAB（8 颗全桥开关管）的一半，轻载与额定效率通常也更有优势。</li><li><strong>输入或输出电压范围极宽（$M$ 从 $0.4$ 跨到 $1.8$）且重度依赖 SPS</strong>：如果不愿意在固件里引入复杂的 <strong>EPS &#x2F; DPS &#x2F; TPS 多自由度优化查表</strong>，纯粹用 SPS 跑宽电压范围会在轻载时造成严重的导通损耗与散热超标。</li><li><strong>对变压器直流偏磁极其敏感的大功率场景</strong>：除影子寄存器同步外，建议在原&#x2F;副边串联一颗大容值直流隔直电容（<code>DC Blocking Cap</code>），从硬件物理层彻底杜绝数字采样失调或中断延迟引发的磁芯饱和。</li></ol><hr><h2 id="参考资料"><a href="#参考资料" class="headerlink" title="参考资料"></a>参考资料</h2><ol><li><strong>Texas Instruments TIDA-010054</strong>: <em>Bidirectional, Dual Active Bridge Reference Design for Level 3 Electric Vehicle Charging Stations</em>（SPS 功率方程、ZVS 边界推导及 C2000 EPS 固件控制架构出处）。</li><li>本系列前作联动：<ul><li><a href="https://ljj897.github.io/2026/12/06/digital-power-llc-resonant-converter/">数字电源 LLC 谐振变换器实战：FHA 基波分析与 ZVS 软开关条件</a></li><li><a href="https://ljj897.github.io/2026/12/06/power-magnetics-inductor-transformer-design/">开关电源磁性元件实战：电感防饱和、气隙计算与高频变压器设计</a></li></ul></li></ol>]]></content>
+      
+      
+      <categories>
+          
+          <category> 硬件与电力电子 </category>
+          
+      </categories>
+      
+      
+        <tags>
+            
+            <tag> 数字电源 </tag>
+            
+            <tag> DAB双有源桥 </tag>
+            
+            <tag> 移相控制 </tag>
+            
+            <tag> 软开关ZVS </tag>
+            
+            <tag> 储能PCS </tag>
+            
+            <tag> C2000 </tag>
+            
+        </tags>
+      
+    </entry>
+    
+    
+    
+    <entry>
       <title>电源 EMI/EMC 整改实战：共模差模分离、LISN 频谱定位与滤波器/PCB 降噪设计</title>
       <link href="/2026/12/08/power-emi-emc-conducted-radiated-design/"/>
       <url>/2026/12/08/power-emi-emc-conducted-radiated-design/</url>
@@ -92,9 +127,9 @@
             
             <tag> 数字电源 </tag>
             
-            <tag> LLC谐振 </tag>
-            
             <tag> 软开关ZVS </tag>
+            
+            <tag> LLC谐振 </tag>
             
             <tag> FHA基波分析 </tag>
             
@@ -195,9 +230,9 @@
       
         <tags>
             
-            <tag> STM32G4 </tag>
-            
             <tag> C2000 </tag>
+            
+            <tag> STM32G4 </tag>
             
             <tag> SVPWM </tag>
             
@@ -234,8 +269,6 @@
             
             <tag> 数字电源 </tag>
             
-            <tag> STM32G4 </tag>
-            
             <tag> C2000 </tag>
             
             <tag> 双闭环控制 </tag>
@@ -243,6 +276,8 @@
             <tag> 零极点补偿 </tag>
             
             <tag> 前馈控制 </tag>
+            
+            <tag> STM32G4 </tag>
             
         </tags>
       
@@ -411,13 +446,13 @@
             
             <tag> 数字电源 </tag>
             
-            <tag> PID控制 </tag>
-            
-            <tag> 抗积分饱和 </tag>
+            <tag> C2000 </tag>
             
             <tag> STM32G4 </tag>
             
-            <tag> C2000 </tag>
+            <tag> PID控制 </tag>
+            
+            <tag> 抗积分饱和 </tag>
             
         </tags>
       

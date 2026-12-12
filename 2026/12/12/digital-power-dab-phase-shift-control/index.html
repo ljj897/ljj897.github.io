@@ -1,0 +1,270 @@
+<!DOCTYPE html><html lang="zh-CN" data-theme="light"><head><meta charset="UTF-8"><meta http-equiv="X-UA-Compatible" content="IE=edge"><meta name="viewport" content="width=device-width, initial-scale=1.0,viewport-fit=cover"><title>双向隔离 DC-DC 核心：DAB 双有源桥移相控制、回流功率优化与 ZVS 软开关实战 | 陀飞轮@BLOG</title><meta name="author" content="林俊杰"><meta name="copyright" content="林俊杰"><meta name="format-detection" content="telephone=no"><meta name="theme-color" content="#ffffff"><meta name="description" content="基于 TI TIDA-010054 拆解双有源全桥 (DAB) 变换器：单移相 (SPS) 双向功率方程、电压失配 M≠1 引发回流功率与 ZVS 丢失的动态机理、EPS 扩展移相优化思路，以及 C2000 ePWM TBPHS 防磁偏固件实现。">
+<meta property="og:type" content="article">
+<meta property="og:title" content="双向隔离 DC-DC 核心：DAB 双有源桥移相控制、回流功率优化与 ZVS 软开关实战">
+<meta property="og:url" content="https://ljj897.github.io/2026/12/12/digital-power-dab-phase-shift-control/index.html">
+<meta property="og:site_name" content="陀飞轮@BLOG">
+<meta property="og:description" content="基于 TI TIDA-010054 拆解双有源全桥 (DAB) 变换器：单移相 (SPS) 双向功率方程、电压失配 M≠1 引发回流功率与 ZVS 丢失的动态机理、EPS 扩展移相优化思路，以及 C2000 ePWM TBPHS 防磁偏固件实现。">
+<meta property="og:locale" content="zh_CN">
+<meta property="og:image" content="https://ljj897.github.io/2026/12/12/digital-power-dab-phase-shift-control/gif1_dab_sps_vs_eps.gif">
+<meta property="article:published_time" content="2026-12-12T11:45:00.000Z">
+<meta property="article:modified_time" content="2026-12-12T11:44:20.966Z">
+<meta property="article:author" content="林俊杰">
+<meta property="article:tag" content="数字电源">
+<meta property="article:tag" content="DAB双有源桥">
+<meta property="article:tag" content="移相控制">
+<meta property="article:tag" content="软开关ZVS">
+<meta property="article:tag" content="储能PCS">
+<meta property="article:tag" content="C2000">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:image" content="https://ljj897.github.io/2026/12/12/digital-power-dab-phase-shift-control/gif1_dab_sps_vs_eps.gif"><link rel="shortcut icon" href="/images/favicon.ico"><link rel="canonical" href="https://ljj897.github.io/2026/12/12/digital-power-dab-phase-shift-control/index.html"><link rel="preconnect" href="//cdn.jsdelivr.net"/><link rel="preconnect" href="//busuanzi.ibruce.info"/><link rel="stylesheet" href="/css/index.css?v=4.13.0"><link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free@6.5.1/css/all.min.css"><link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fancyapps/ui@5.0.33/dist/fancybox/fancybox.min.css" media="print" onload="this.media='all'"><script>const GLOBAL_CONFIG = {
+  root: '/',
+  algolia: undefined,
+  localSearch: {"path":"/search.xml","preload":false,"top_n_per_article":1,"unescape":false,"languages":{"hits_empty":"找不到您查询的内容：${query}","hits_stats":"共找到 ${hits} 篇文章"}},
+  translate: undefined,
+  noticeOutdate: undefined,
+  highlight: {"plugin":"highlight.js","highlightCopy":true,"highlightLang":true,"highlightHeightLimit":false},
+  copy: {
+    success: '复制成功',
+    error: '复制错误',
+    noSupport: '浏览器不支持'
+  },
+  relativeDate: {
+    homepage: false,
+    post: false
+  },
+  runtime: '',
+  dateSuffix: {
+    just: '刚刚',
+    min: '分钟前',
+    hour: '小时前',
+    day: '天前',
+    month: '个月前'
+  },
+  copyright: undefined,
+  lightbox: 'fancybox',
+  Snackbar: undefined,
+  infinitegrid: {
+    js: 'https://cdn.jsdelivr.net/npm/@egjs/infinitegrid@4.11.1/dist/infinitegrid.min.js',
+    buttonText: '加载更多'
+  },
+  isPhotoFigcaption: false,
+  islazyload: false,
+  isAnchor: false,
+  percent: {
+    toc: true,
+    rightside: false,
+  },
+  autoDarkmode: false
+}</script><script id="config-diff">var GLOBAL_CONFIG_SITE = {
+  title: '双向隔离 DC-DC 核心：DAB 双有源桥移相控制、回流功率优化与 ZVS 软开关实战',
+  isPost: true,
+  isHome: false,
+  isHighlightShrink: false,
+  isToc: true,
+  postUpdate: '2026-12-12 19:44:20'
+}</script><script>(win=>{
+      win.saveToLocal = {
+        set: (key, value, ttl) => {
+          if (ttl === 0) return
+          const now = Date.now()
+          const expiry = now + ttl * 86400000
+          const item = {
+            value,
+            expiry
+          }
+          localStorage.setItem(key, JSON.stringify(item))
+        },
+      
+        get: key => {
+          const itemStr = localStorage.getItem(key)
+      
+          if (!itemStr) {
+            return undefined
+          }
+          const item = JSON.parse(itemStr)
+          const now = Date.now()
+      
+          if (now > item.expiry) {
+            localStorage.removeItem(key)
+            return undefined
+          }
+          return item.value
+        }
+      }
+    
+      win.getScript = (url, attr = {}) => new Promise((resolve, reject) => {
+        const script = document.createElement('script')
+        script.src = url
+        script.async = true
+        script.onerror = reject
+        script.onload = script.onreadystatechange = function() {
+          const loadState = this.readyState
+          if (loadState && loadState !== 'loaded' && loadState !== 'complete') return
+          script.onload = script.onreadystatechange = null
+          resolve()
+        }
+
+        Object.keys(attr).forEach(key => {
+          script.setAttribute(key, attr[key])
+        })
+
+        document.head.appendChild(script)
+      })
+    
+      win.getCSS = (url, id = false) => new Promise((resolve, reject) => {
+        const link = document.createElement('link')
+        link.rel = 'stylesheet'
+        link.href = url
+        if (id) link.id = id
+        link.onerror = reject
+        link.onload = link.onreadystatechange = function() {
+          const loadState = this.readyState
+          if (loadState && loadState !== 'loaded' && loadState !== 'complete') return
+          link.onload = link.onreadystatechange = null
+          resolve()
+        }
+        document.head.appendChild(link)
+      })
+    
+      win.activateDarkMode = () => {
+        document.documentElement.setAttribute('data-theme', 'dark')
+        if (document.querySelector('meta[name="theme-color"]') !== null) {
+          document.querySelector('meta[name="theme-color"]').setAttribute('content', '#0d0d0d')
+        }
+      }
+      win.activateLightMode = () => {
+        document.documentElement.setAttribute('data-theme', 'light')
+        if (document.querySelector('meta[name="theme-color"]') !== null) {
+          document.querySelector('meta[name="theme-color"]').setAttribute('content', '#ffffff')
+        }
+      }
+      const t = saveToLocal.get('theme')
+    
+        if (t === 'dark') activateDarkMode()
+        else if (t === 'light') activateLightMode()
+      
+      const asideStatus = saveToLocal.get('aside-status')
+      if (asideStatus !== undefined) {
+        if (asideStatus === 'hide') {
+          document.documentElement.classList.add('hide-aside')
+        } else {
+          document.documentElement.classList.remove('hide-aside')
+        }
+      }
+    
+      const detectApple = () => {
+        if(/iPad|iPhone|iPod|Macintosh/.test(navigator.userAgent)){
+          document.documentElement.classList.add('apple')
+        }
+      }
+      detectApple()
+    })(window)</script><link rel="stylesheet" href="/css/mystyle.css"><meta name="generator" content="Hexo 7.3.0"></head><body><div id="sidebar"><div id="menu-mask"></div><div id="sidebar-menus"><div class="avatar-img is-center"><img src="/img/me.png" onerror="onerror=null;src='/img/friend_404.gif'" alt="avatar"/></div><div class="sidebar-site-data site-data is-center"><a href="/archives/"><div class="headline">文章</div><div class="length-num">21</div></a><a href="/tags/"><div class="headline">标签</div><div class="length-num">61</div></a><a href="/categories/"><div class="headline">分类</div><div class="length-num">6</div></a></div><hr class="custom-hr"/><div class="menus_items"><div class="menus_item"><a class="site-page" href="/"><i class="fa-fw fas fa-home"></i><span> 主页</span></a></div><div class="menus_item"><a class="site-page group" href="javascript:void(0);"><span> 博文</span><i class="fas fa-chevron-down"></i></a><ul class="menus_item_child"><li><a class="site-page child" href="/categories/"><i class="fa-fw fa fa-archive"></i><span> 分类</span></a></li><li><a class="site-page child" href="/tags/"><i class="fa-fw fa fa-tags"></i><span> 标签</span></a></li><li><a class="site-page child" href="/archives/"><i class="fa-fw fa fa-folder-open"></i><span> 归档</span></a></li></ul></div><div class="menus_item"><a class="site-page group" href="javascript:void(0);"><span> 生活</span><i class="fas fa-chevron-down"></i></a><ul class="menus_item_child"><li><a class="site-page child" href="/shuoshuo/"><i class="fa-fw fa fa-comments-o"></i><span> 分享</span></a></li><li><a class="site-page child" href="/photos/"><i class="fa-fw fa fa-camera-retro"></i><span> 相册</span></a></li></ul></div><div class="menus_item"><a class="site-page" href="/links/"><i class="fa-fw fa fa-link"></i><span> 友链</span></a></div><div class="menus_item"><a class="site-page" href="/comment/"><i class="fa-fw fa fa-paper-plane"></i><span> 留言板</span></a></div><div class="menus_item"><a class="site-page" href="/about/"><i class="fa-fw fas fa-heart"></i><span> 关于笔者</span></a></div></div></div></div><div class="post" id="body-wrap"><header class="post-bg" id="page-header" style="background-image: url('/2026/12/12/digital-power-dab-phase-shift-control/gif1_dab_sps_vs_eps.gif')"><nav id="nav"><span id="blog-info"><a href="/" title="陀飞轮@BLOG"><img class="site-icon" src="/img/logo.png"/><span class="site-name">陀飞轮@BLOG</span></a></span><div id="menus"><div id="search-button"><a class="site-page social-icon search" href="javascript:void(0);"><i class="fas fa-search fa-fw"></i><span> 搜索</span></a></div><div class="menus_items"><div class="menus_item"><a class="site-page" href="/"><i class="fa-fw fas fa-home"></i><span> 主页</span></a></div><div class="menus_item"><a class="site-page group" href="javascript:void(0);"><span> 博文</span><i class="fas fa-chevron-down"></i></a><ul class="menus_item_child"><li><a class="site-page child" href="/categories/"><i class="fa-fw fa fa-archive"></i><span> 分类</span></a></li><li><a class="site-page child" href="/tags/"><i class="fa-fw fa fa-tags"></i><span> 标签</span></a></li><li><a class="site-page child" href="/archives/"><i class="fa-fw fa fa-folder-open"></i><span> 归档</span></a></li></ul></div><div class="menus_item"><a class="site-page group" href="javascript:void(0);"><span> 生活</span><i class="fas fa-chevron-down"></i></a><ul class="menus_item_child"><li><a class="site-page child" href="/shuoshuo/"><i class="fa-fw fa fa-comments-o"></i><span> 分享</span></a></li><li><a class="site-page child" href="/photos/"><i class="fa-fw fa fa-camera-retro"></i><span> 相册</span></a></li></ul></div><div class="menus_item"><a class="site-page" href="/links/"><i class="fa-fw fa fa-link"></i><span> 友链</span></a></div><div class="menus_item"><a class="site-page" href="/comment/"><i class="fa-fw fa fa-paper-plane"></i><span> 留言板</span></a></div><div class="menus_item"><a class="site-page" href="/about/"><i class="fa-fw fas fa-heart"></i><span> 关于笔者</span></a></div></div><div id="toggle-menu"><a class="site-page" href="javascript:void(0);"><i class="fas fa-bars fa-fw"></i></a></div></div></nav><div id="post-info"><h1 class="post-title">双向隔离 DC-DC 核心：DAB 双有源桥移相控制、回流功率优化与 ZVS 软开关实战</h1><div id="post-meta"><div class="meta-firstline"><span class="post-meta-date"><i class="far fa-calendar-alt fa-fw post-meta-icon"></i><span class="post-meta-label">发表于</span><time class="post-meta-date-created" datetime="2026-12-12T11:45:00.000Z" title="发表于 2026-12-12 19:45:00">2026-12-12</time><span class="post-meta-separator">|</span><i class="fas fa-history fa-fw post-meta-icon"></i><span class="post-meta-label">更新于</span><time class="post-meta-date-updated" datetime="2026-12-12T11:44:20.966Z" title="更新于 2026-12-12 19:44:20">2026-12-12</time></span><span class="post-meta-categories"><span class="post-meta-separator">|</span><i class="fas fa-inbox fa-fw post-meta-icon"></i><a class="post-meta-categories" href="/categories/%E7%A1%AC%E4%BB%B6%E4%B8%8E%E7%94%B5%E5%8A%9B%E7%94%B5%E5%AD%90/">硬件与电力电子</a></span></div><div class="meta-secondline"><span class="post-meta-separator">|</span><span class="post-meta-pv-cv" id="" data-flag-title="双向隔离 DC-DC 核心：DAB 双有源桥移相控制、回流功率优化与 ZVS 软开关实战"><i class="far fa-eye fa-fw post-meta-icon"></i><span class="post-meta-label">阅读量:</span><span id="busuanzi_value_page_pv"><i class="fa-solid fa-spinner fa-spin"></i></span></span></div></div></div></header><main class="layout" id="content-inner"><div id="post"><article class="post-content" id="article-container"><p>在光储充一体化 PCS（储能变流器）、双向车载充电机（OBC）与高压直流充电桩中，<strong>DAB（Dual Active Bridge，双有源全桥）</strong> 是实现<strong>隔离型双向能量流</strong>的主力拓扑之一。</p>
+<p>相比单向优势明显的 <a href="https://ljj897.github.io/2026/12/06/digital-power-llc-resonant-converter/">LLC 谐振变换器</a>，DAB 原副边采用完全对称的全桥结构，不需要复杂的反向切模式逻辑：只要调节原边方波 $v_{ab}$ 与副边方波 $v_{cd}$ 之间的**移相角 $D$**，就能连续、平滑地控制功率大小与方向（正向给电池充电、反向向电网&#x2F;母线馈电）。</p>
+<p>但在宽电池电压范围（例如 $350\sim 500\text{ V}$ 电池对接固定 $800\text{ V}$ 母线）下，最简单的<strong>单移相控制（SPS）</strong>会出现两个棘手问题：<strong>轻载 ZVS 软开关丢失</strong>与<strong>回流功率（Backflow Power）剧增</strong>。本文参考 <strong>TI <code>TIDA-010054</code></strong> 参考设计，系统拆解 DAB 的功率方程、ZVS 边界地图、EPS 扩展移相优化以及 MCU 移相寄存器的防磁偏实现。</p>
+<hr>
+<h2 id="一、DAB-对称拓扑与单移相（SPS）双向功率方程"><a href="#一、DAB-对称拓扑与单移相（SPS）双向功率方程" class="headerlink" title="一、DAB 对称拓扑与单移相（SPS）双向功率方程"></a>一、DAB 对称拓扑与单移相（SPS）双向功率方程</h2><p>DAB 的核心物理模型非常简洁：原边全桥与副边全桥各自输出 $50%$ 占空比方波，中间串联一颗储能电感 $L$（由外置谐振&#x2F;储能电感与变压器漏感组成）和变比为 $1:n$ 的高频隔离变压器。</p>
+<p><img src="/2026/12/12/digital-power-dab-phase-shift-control/fig1_dab_topology_power_curve.png" alt="DAB 拓扑结构与 SPS 双向传输功率曲线"></p>
+<p>设归一化移相角为 $D &#x3D; \frac{\phi}{\pi} \in [-0.5, +0.5]$（$\phi$ 为弧度），参考 TI <code>TIDA-010054</code> 推导，SPS 控制下的有功传输功率为：<br>$$P &#x3D; \frac{n \cdot V_p \cdot V_s \cdot D \cdot (1 - |D|)}{2 , f_{\text{sw}} , L}$$</p>
+<p>从这条公式和右图曲线可以立刻读出三个工程要点：</p>
+<ol>
+<li><strong>天然双向无缝切换</strong>：$D &gt; 0$ 时原边超前副边，能量从 $V_p \to V_s$；$D &lt; 0$ 时副边超前原边，能量自动反转从 $V_s \to V_p$，过零点连续可导。</li>
+<li><strong>控制死区上限 $|D| \le 0.5$<strong>：在 $D &#x3D; \pm 0.5$（即 $\pm 90^\circ$）处传输功率达到最大；若控制环路失控把 $|D|$ 推过 $0.5$，功率不仅不再增加反而开始下降，</strong>导致闭环正反馈飞车</strong>！工程上固件必须把移相角严格限幅在 $[-0.48, +0.48]$ 内。</li>
+<li><strong>串联电感 $L$ 的双刃剑</strong>：电感 $L$ 越小，相同移相角能传输的峰值功率越大；但 $L$ 过小会导致电流斜率过陡，轻载时移相角分辨率受限且峰值电流纹波偏大。</li>
+</ol>
+<hr>
+<h2 id="二、为什么电压失配（-M-ne-1-）会引发回流功率与-ZVS-丢失？"><a href="#二、为什么电压失配（-M-ne-1-）会引发回流功率与-ZVS-丢失？" class="headerlink" title="二、为什么电压失配（$M \ne 1$）会引发回流功率与 ZVS 丢失？"></a>二、为什么电压失配（$M \ne 1$）会引发回流功率与 ZVS 丢失？</h2><p>在实际储能或充电场景中，电池电压 $V_s$ 会随着 SOC 从空电到满电大幅波动，导致折算到原边的电压传输比 $M &#x3D; \frac{n \cdot V_s}{V_p}$ 偏离理想匹配点 $1.0$。</p>
+<p>下面这张动图直接展示了移相角固定在轻中载 $D &#x3D; 0.22$ 时，电压比 $M$ 从 $1.0$ 跌落到 $0.55$ 过程中电感电流与瞬时功率的物理变化：</p>
+<p><img src="/2026/12/12/digital-power-dab-phase-shift-control/gif1_dab_sps_vs_eps.gif" alt="DAB 单移相电压失配演化与回流功率"></p>
+<h3 id="动图动态拆解：它在怎么变？为什么这样变？"><a href="#动图动态拆解：它在怎么变？为什么这样变？" class="headerlink" title="动图动态拆解：它在怎么变？为什么这样变？"></a>动图动态拆解：它在怎么变？为什么这样变？</h3><ol>
+<li><strong>电压匹配状态（初始绿色阶段 <code>$M = 1.00$</code>）</strong>：<ul>
+<li>由于 $n V_s &#x3D; V_p$，在原边与副边方波同向重叠的平顶阶段，电感两端压差 $v_{ab} - n v_{cd} &#x3D; 0$，电流 $i_L(t)$ 几乎保持平坦平顶波。</li>
+<li>下方波形几乎全部落在绿色正向功率区（$v_{ab} \cdot i_L &gt; 0$），<strong>红色回流功率区（能量从副边倒灌回原边电容）占比极低</strong>，同时在换流点 $t&#x3D;0$ 和 $t&#x3D;D$ 处电流极性完全满足双侧全桥 ZVS 要求。</li>
+</ul>
+</li>
+<li><strong>电压失配恶化（黄色至红色阶段 <code>$M = 0.80 \to 0.55$</code>）</strong>：<ul>
+<li>随着 $M$ 跌破 $0.6$，电感在平顶区间承受持续的正向压差 $(V_p - n V_s)$，导致电流波形严重倾斜成“尖峰三角”。</li>
+<li><strong>恶果一（回流环流激增）</strong>：在半周期前半段与换流过渡区，出现大片红色阴影区（$v_{ab} \cdot i_L &lt; 0$）——<strong>这部分电流不做有用功，只在变压器与开关管之间来回空转，拉高 RMS 导通损耗与磁芯铜损！</strong></li>
+<li><strong>恶果二（副边丢失 ZVS）</strong>：在 $t &#x3D; D$ 副边开关管换流瞬间（图中圆点标记），电流 $i_L(D)$ 从正值跌破零点变成负值，<strong>副边桥臂彻底失去 ZVS 零电压开通条件</strong>，进入硬开关状态。</li>
+</ul>
+</li>
+</ol>
+<hr>
+<h2 id="三、ZVS-软开关边界地图与-EPS-扩展移相优化"><a href="#三、ZVS-软开关边界地图与-EPS-扩展移相优化" class="headerlink" title="三、ZVS 软开关边界地图与 EPS 扩展移相优化"></a>三、ZVS 软开关边界地图与 EPS 扩展移相优化</h2><p>把上述电流过零条件写成解析不等式，就能画出工程设计必备的 <strong>ZVS 边界地图（Voltage Ratio $M$ vs Phase Shift $D$）</strong>：</p>
+<p><img src="/2026/12/12/digital-power-dab-phase-shift-control/fig2_dab_zvs_boundary.png" alt="DAB 单移相 ZVS 软开关边界地图"></p>
+<p>以正向传输（$D &gt; 0$）为例，基于 TI <code>TIDA-010054</code> 边界电流推导：</p>
+<ul>
+<li>**副边 ZVS 下限（$M &lt; 1$ 时受限）**：$D &gt; \frac{1 - M}{2}$</li>
+<li><strong>原边 ZVS 下限（$M &gt; 1$ 时受限）</strong>：$D &gt; \frac{M - 1}{2M}$</li>
+</ul>
+<p><strong>如何破解轻载 + 失配区的硬开关与回流环流？</strong><br>答案就是 TI <code>TIDA-010054</code> 在 <code>C2000</code> 固件中采用的 <strong>EPS（Extended Phase Shift，扩展移相控制）</strong>：</p>
+<ul>
+<li>在外移相角 $D$（控制功率传输）之外，再给高压侧（或低压侧）全桥的左右两臂增加一个<strong>内移相角 $D_1$<strong>，把原来的两电平方波变成</strong>带零电平平台的三电平准方波</strong>。</li>
+<li>多出一个控制自由度 $D_1$ 后，可以在电压失配区间刻意把电感两端压差调零、削平回流电流尖峰，从而大幅压低 RMS 环流，并把 ZVS 安全区向轻载方向大幅拓宽。</li>
+</ul>
+<hr>
+<h2 id="四、数字控制闭环与-MCU-移相寄存器避坑"><a href="#四、数字控制闭环与-MCU-移相寄存器避坑" class="headerlink" title="四、数字控制闭环与 MCU 移相寄存器避坑"></a>四、数字控制闭环与 MCU 移相寄存器避坑</h2><p>在 <code>C2000 TMS320F280049</code> 或 <code>STM32G4</code>（HRTIM）上实现数字 DAB 控制时，控制架构与底层寄存器更新时序同样重要：</p>
+<p><img src="/2026/12/12/digital-power-dab-phase-shift-control/fig3_dab_control_c2000.png" alt="数字 DAB 闭环控制与 MCU 移相寄存器架构"></p>
+<p>实战中固件最容易踩的坑是<strong>异步改写相位寄存器导致变压器直流偏磁（DC Bias）</strong>：</p>
+<ul>
+<li>如果在 PWM 计数周期中途直接修改从机定时器的 <code>TBPHS</code>（相位寄存器），会瞬间拉长或截断当前这半个周期的脉冲宽度，导致正负半周伏秒积不对称。只需几个周期的累积，高频变压器就会直接磁饱和炸管！</li>
+<li><strong>必须开启 <code>TBPHS</code> 影子寄存器（Shadow Mode），并强制在主定时器计数器归零事件（<code>CTR = 0</code>）时统一同步装载</strong>。</li>
+</ul>
+<p>以下是一段精简的 <code>C2000</code> 移相角限幅与 <code>TBPHS</code> 影子寄存器更新逻辑示例（65 kHz 控制环 ISR）：</p>
+<figure class="highlight c"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br></pre></td><td class="code"><pre><span class="line"><span class="comment">// 65 kHz DAB 电流/电压环 ISR 移相更新片段 (C2000 F28004x 风格, 2026-12)</span></span><br><span class="line"><span class="comment">// D_cmd 为控制器输出的归一化移相角，prd_half 为半周期计数 TBPRD/2</span></span><br><span class="line"><span class="type">static</span> <span class="keyword">inline</span> <span class="type">void</span> <span class="title function_">dab_update_phase_shift</span><span class="params">(<span class="type">float</span> D_cmd, <span class="type">uint16_t</span> prd_half)</span></span><br><span class="line">&#123;</span><br><span class="line">    <span class="comment">// 1. 严格限幅在 [-0.48, +0.48]，防止超过 ±0.5 引发功率曲线反转飞车</span></span><br><span class="line">    <span class="keyword">if</span> (D_cmd &gt;  <span class="number">0.48f</span>) D_cmd =  <span class="number">0.48f</span>;</span><br><span class="line">    <span class="keyword">if</span> (D_cmd &lt; <span class="number">-0.48f</span>) D_cmd = <span class="number">-0.48f</span>;</span><br><span class="line"></span><br><span class="line">    <span class="type">uint16_t</span> tbphs_val = (<span class="type">uint16_t</span>)(fabsf(D_cmd) * (<span class="type">float</span>)prd_half);</span><br><span class="line"></span><br><span class="line">    <span class="comment">// 2. 根据 D_cmd 符号切换超前/滞后方向 (由硬件影子寄存器在 CTR=0 同步装载)</span></span><br><span class="line">    <span class="keyword">if</span> (D_cmd &gt;= <span class="number">0.0f</span>) &#123;</span><br><span class="line">        EPwm2Regs.TBCTL.bit.PHSDIR = TB_DOWN; <span class="comment">// 原边超前副边 (正向充电)</span></span><br><span class="line">    &#125; <span class="keyword">else</span> &#123;</span><br><span class="line">        EPwm2Regs.TBCTL.bit.PHSDIR = TB_UP;   <span class="comment">// 副边超前原边 (反向馈电)</span></span><br><span class="line">    &#125;</span><br><span class="line">    EPwm2Regs.TBPHS.bit.TBPHS = tbphs_val;    <span class="comment">// 仅写入 Shadow，CTR=0 才生效防磁偏</span></span><br><span class="line">&#125;</span><br></pre></td></tr></table></figure>
+
+<hr>
+<h2 id="五、工程权衡与选型边界：什么时候不该选-DAB？"><a href="#五、工程权衡与选型边界：什么时候不该选-DAB？" class="headerlink" title="五、工程权衡与选型边界：什么时候不该选 DAB？"></a>五、工程权衡与选型边界：什么时候不该选 DAB？</h2><p>虽然 DAB 在双向隔离领域十分强大，但工程上仍有明确的适用边界：</p>
+<ol>
+<li><strong>单向供电且输入&#x2F;输出电压较稳定</strong>：优先选 <strong>LLC 谐振变换器</strong>。LLC 原边只需半桥（2 颗开关管），副边只需同步整流或二极管，器件数量只有 DAB（8 颗全桥开关管）的一半，轻载与额定效率通常也更有优势。</li>
+<li><strong>输入或输出电压范围极宽（$M$ 从 $0.4$ 跨到 $1.8$）且重度依赖 SPS</strong>：如果不愿意在固件里引入复杂的 <strong>EPS &#x2F; DPS &#x2F; TPS 多自由度优化查表</strong>，纯粹用 SPS 跑宽电压范围会在轻载时造成严重的导通损耗与散热超标。</li>
+<li><strong>对变压器直流偏磁极其敏感的大功率场景</strong>：除影子寄存器同步外，建议在原&#x2F;副边串联一颗大容值直流隔直电容（<code>DC Blocking Cap</code>），从硬件物理层彻底杜绝数字采样失调或中断延迟引发的磁芯饱和。</li>
+</ol>
+<hr>
+<h2 id="参考资料"><a href="#参考资料" class="headerlink" title="参考资料"></a>参考资料</h2><ol>
+<li><strong>Texas Instruments TIDA-010054</strong>: <em>Bidirectional, Dual Active Bridge Reference Design for Level 3 Electric Vehicle Charging Stations</em>（SPS 功率方程、ZVS 边界推导及 C2000 EPS 固件控制架构出处）。</li>
+<li>本系列前作联动：<ul>
+<li><a href="https://ljj897.github.io/2026/12/06/digital-power-llc-resonant-converter/">数字电源 LLC 谐振变换器实战：FHA 基波分析与 ZVS 软开关条件</a></li>
+<li><a href="https://ljj897.github.io/2026/12/06/power-magnetics-inductor-transformer-design/">开关电源磁性元件实战：电感防饱和、气隙计算与高频变压器设计</a></li>
+</ul>
+</li>
+</ol>
+</article><div class="post-copyright"><div class="post-copyright__author"><span class="post-copyright-meta"><i class="fas fa-circle-user fa-fw"></i>文章作者: </span><span class="post-copyright-info"><a href="https://ljj897.github.io">林俊杰</a></span></div><div class="post-copyright__type"><span class="post-copyright-meta"><i class="fas fa-square-arrow-up-right fa-fw"></i>文章链接: </span><span class="post-copyright-info"><a href="https://ljj897.github.io/2026/12/12/digital-power-dab-phase-shift-control/">https://ljj897.github.io/2026/12/12/digital-power-dab-phase-shift-control/</a></span></div><div class="post-copyright__notice"><span class="post-copyright-meta"><i class="fas fa-circle-exclamation fa-fw"></i>版权声明: </span><span class="post-copyright-info">本博客所有文章除特别声明外，均采用 <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/" target="_blank">CC BY-NC-SA 4.0</a> 许可协议。转载请注明来自 <a href="https://ljj897.github.io" target="_blank">陀飞轮@BLOG</a>！</span></div></div><div class="tag_share"><div class="post-meta__tag-list"><a class="post-meta__tags" href="/tags/%E6%95%B0%E5%AD%97%E7%94%B5%E6%BA%90/">数字电源</a><a class="post-meta__tags" href="/tags/DAB%E5%8F%8C%E6%9C%89%E6%BA%90%E6%A1%A5/">DAB双有源桥</a><a class="post-meta__tags" href="/tags/%E7%A7%BB%E7%9B%B8%E6%8E%A7%E5%88%B6/">移相控制</a><a class="post-meta__tags" href="/tags/%E8%BD%AF%E5%BC%80%E5%85%B3ZVS/">软开关ZVS</a><a class="post-meta__tags" href="/tags/%E5%82%A8%E8%83%BDPCS/">储能PCS</a><a class="post-meta__tags" href="/tags/C2000/">C2000</a></div><div class="post_share"><div class="social-share" data-image="/2026/12/12/digital-power-dab-phase-shift-control/gif1_dab_sps_vs_eps.gif" data-sites="facebook,twitter,wechat,weibo,qq"></div><link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/butterfly-extsrc@1.1.3/sharejs/dist/css/share.min.css" media="print" onload="this.media='all'"><script src="https://cdn.jsdelivr.net/npm/butterfly-extsrc@1.1.3/sharejs/dist/js/social-share.min.js" defer></script></div></div><nav class="pagination-post" id="pagination"><div class="next-post pull-full"><a href="/2026/12/08/power-emi-emc-conducted-radiated-design/" title="电源 EMI/EMC 整改实战：共模差模分离、LISN 频谱定位与滤波器/PCB 降噪设计"><img class="cover" src="/2026/12/08/power-emi-emc-conducted-radiated-design/gif1_cm_dm_noise_paths.gif" onerror="onerror=null;src='/img/404.jpg'" alt="cover of next post"><div class="pagination-info"><div class="label">下一篇</div><div class="next_info">电源 EMI/EMC 整改实战：共模差模分离、LISN 频谱定位与滤波器/PCB 降噪设计</div></div></a></div></nav><div class="relatedPosts"><div class="headline"><i class="fas fa-thumbs-up fa-fw"></i><span>相关推荐</span></div><div class="relatedPosts-list"><div><a href="/2026/12/03/digital-power-dual-loop-control/" title="数字电源双闭环控制全解：电压外环 + 电流内环、Type II&#x2F;III 零极点补偿与前馈解耦（附 C 语言 ISR 实战）"><img class="cover" src="/2026/12/03/digital-power-dual-loop-control/fig4_bode_type2_type3.png" alt="cover"><div class="content is-center"><div class="date"><i class="far fa-calendar-alt fa-fw"></i> 2026-12-03</div><div class="title">数字电源双闭环控制全解：电压外环 + 电流内环、Type II&#x2F;III 零极点补偿与前馈解耦（附 C 语言 ISR 实战）</div></div></a></div><div><a href="/2026/12/06/digital-power-llc-resonant-converter/" title="数字电源 LLC 谐振变换器实战：FHA 基波分析、增益曲线调参与 ZVS 软开关条件"><img class="cover" src="/2026/12/06/digital-power-llc-resonant-converter/gif1_llc_gain_curve.gif" alt="cover"><div class="content is-center"><div class="date"><i class="far fa-calendar-alt fa-fw"></i> 2026-12-06</div><div class="title">数字电源 LLC 谐振变换器实战：FHA 基波分析、增益曲线调参与 ZVS 软开关条件</div></div></a></div><div><a href="/2026/11/30/digital-power-sogi-pll/" title="单相锁相环 SOGI-PLL 原理与 C 语言离散化：为什么电网畸变时过零检测会彻底失效？"><img class="cover" src="/2026/11/30/digital-power-sogi-pll/fig4_pll_sim_comparison.png" alt="cover"><div class="content is-center"><div class="date"><i class="far fa-calendar-alt fa-fw"></i> 2026-11-30</div><div class="title">单相锁相环 SOGI-PLL 原理与 C 语言离散化：为什么电网畸变时过零检测会彻底失效？</div></div></a></div><div><a href="/2026/11/29/digital-power-anti-windup-pid/" title="数字电源控制基石：抗积分饱和 PID 与位置&#x2F;增量式算法深度对比（附 C 语言精华实现）"><img class="cover" src="/2026/11/29/digital-power-anti-windup-pid/fig4_antiwindup_sim.png" alt="cover"><div class="content is-center"><div class="date"><i class="far fa-calendar-alt fa-fw"></i> 2026-11-29</div><div class="title">数字电源控制基石：抗积分饱和 PID 与位置&#x2F;增量式算法深度对比（附 C 语言精华实现）</div></div></a></div><div><a href="/2026/12/07/digital-power-totem-pole-pfc/" title="数字图腾柱无桥 PFC 实战：砍掉整流桥、GaN 反向恢复与过零电流尖刺消除"><img class="cover" src="/2026/12/07/digital-power-totem-pole-pfc/gif1_zero_cross_spike_fix.gif" alt="cover"><div class="content is-center"><div class="date"><i class="far fa-calendar-alt fa-fw"></i> 2026-12-07</div><div class="title">数字图腾柱无桥 PFC 实战：砍掉整流桥、GaN 反向恢复与过零电流尖刺消除</div></div></a></div><div><a href="/2026/12/02/inverter-topologies-guide/" title="光储逆变器主流拓扑全解：H4&#x2F;H5&#x2F;HERIC&#x2F;H6 与两电平&#x2F;NPC&#x2F;T型三电平结构、原理与优缺点深度对比"><img class="cover" src="/2026/12/02/inverter-topologies-guide/fig4_2l_vs_npc_vs_tnpc.png" alt="cover"><div class="content is-center"><div class="date"><i class="far fa-calendar-alt fa-fw"></i> 2026-12-02</div><div class="title">光储逆变器主流拓扑全解：H4&#x2F;H5&#x2F;HERIC&#x2F;H6 与两电平&#x2F;NPC&#x2F;T型三电平结构、原理与优缺点深度对比</div></div></a></div></div></div></div><div class="aside-content" id="aside-content"><div class="card-widget card-info"><div class="is-center"><div class="avatar-img"><img src="/img/me.png" onerror="this.onerror=null;this.src='/img/friend_404.gif'" alt="avatar"/></div><div class="author-info__name">林俊杰</div><div class="author-info__description">carpe diem</div></div><div class="card-info-data site-data is-center"><a href="/archives/"><div class="headline">文章</div><div class="length-num">21</div></a><a href="/tags/"><div class="headline">标签</div><div class="length-num">61</div></a><a href="/categories/"><div class="headline">分类</div><div class="length-num">6</div></a></div><a id="card-info-btn" target="_blank" rel="noopener" href="https://github.com/ljj897"><i class="fab fa-github"></i><span>Follow Me</span></a><div class="card-info-social-icons is-center"><a class="social-icon" href="https://github.com/" target="_blank" title="Github"><i class="fab fa-github"></i></a><a class="social-icon" href="https://blog.csdn.net/" target="_blank" title="CSDN"><i class="fa fa-book-open"></i></a><a class="social-icon" href="mailto:1543388061@qq.com" target="_blank" title="Email"><i class="fas fa-envelope-open-text"></i></a></div></div><div class="card-widget card-announcement"><div class="item-headline"><i class="fas fa-bullhorn fa-shake"></i><span>公告</span></div><div class="announcement_content">This is my Blog</div></div><div class="sticky_layout"><div class="card-widget" id="card-toc"><div class="item-headline"><i class="fas fa-stream"></i><span>目录</span><span class="toc-percentage"></span></div><div class="toc-content"><ol class="toc"><li class="toc-item toc-level-2"><a class="toc-link" href="#%E4%B8%80%E3%80%81DAB-%E5%AF%B9%E7%A7%B0%E6%8B%93%E6%89%91%E4%B8%8E%E5%8D%95%E7%A7%BB%E7%9B%B8%EF%BC%88SPS%EF%BC%89%E5%8F%8C%E5%90%91%E5%8A%9F%E7%8E%87%E6%96%B9%E7%A8%8B"><span class="toc-number">1.</span> <span class="toc-text">一、DAB 对称拓扑与单移相（SPS）双向功率方程</span></a></li><li class="toc-item toc-level-2"><a class="toc-link" href="#%E4%BA%8C%E3%80%81%E4%B8%BA%E4%BB%80%E4%B9%88%E7%94%B5%E5%8E%8B%E5%A4%B1%E9%85%8D%EF%BC%88-M-ne-1-%EF%BC%89%E4%BC%9A%E5%BC%95%E5%8F%91%E5%9B%9E%E6%B5%81%E5%8A%9F%E7%8E%87%E4%B8%8E-ZVS-%E4%B8%A2%E5%A4%B1%EF%BC%9F"><span class="toc-number">2.</span> <span class="toc-text">二、为什么电压失配（$M \ne 1$）会引发回流功率与 ZVS 丢失？</span></a><ol class="toc-child"><li class="toc-item toc-level-3"><a class="toc-link" href="#%E5%8A%A8%E5%9B%BE%E5%8A%A8%E6%80%81%E6%8B%86%E8%A7%A3%EF%BC%9A%E5%AE%83%E5%9C%A8%E6%80%8E%E4%B9%88%E5%8F%98%EF%BC%9F%E4%B8%BA%E4%BB%80%E4%B9%88%E8%BF%99%E6%A0%B7%E5%8F%98%EF%BC%9F"><span class="toc-number">2.1.</span> <span class="toc-text">动图动态拆解：它在怎么变？为什么这样变？</span></a></li></ol></li><li class="toc-item toc-level-2"><a class="toc-link" href="#%E4%B8%89%E3%80%81ZVS-%E8%BD%AF%E5%BC%80%E5%85%B3%E8%BE%B9%E7%95%8C%E5%9C%B0%E5%9B%BE%E4%B8%8E-EPS-%E6%89%A9%E5%B1%95%E7%A7%BB%E7%9B%B8%E4%BC%98%E5%8C%96"><span class="toc-number">3.</span> <span class="toc-text">三、ZVS 软开关边界地图与 EPS 扩展移相优化</span></a></li><li class="toc-item toc-level-2"><a class="toc-link" href="#%E5%9B%9B%E3%80%81%E6%95%B0%E5%AD%97%E6%8E%A7%E5%88%B6%E9%97%AD%E7%8E%AF%E4%B8%8E-MCU-%E7%A7%BB%E7%9B%B8%E5%AF%84%E5%AD%98%E5%99%A8%E9%81%BF%E5%9D%91"><span class="toc-number">4.</span> <span class="toc-text">四、数字控制闭环与 MCU 移相寄存器避坑</span></a></li><li class="toc-item toc-level-2"><a class="toc-link" href="#%E4%BA%94%E3%80%81%E5%B7%A5%E7%A8%8B%E6%9D%83%E8%A1%A1%E4%B8%8E%E9%80%89%E5%9E%8B%E8%BE%B9%E7%95%8C%EF%BC%9A%E4%BB%80%E4%B9%88%E6%97%B6%E5%80%99%E4%B8%8D%E8%AF%A5%E9%80%89-DAB%EF%BC%9F"><span class="toc-number">5.</span> <span class="toc-text">五、工程权衡与选型边界：什么时候不该选 DAB？</span></a></li><li class="toc-item toc-level-2"><a class="toc-link" href="#%E5%8F%82%E8%80%83%E8%B5%84%E6%96%99"><span class="toc-number">6.</span> <span class="toc-text">参考资料</span></a></li></ol></div></div><div class="card-widget card-recent-post"><div class="item-headline"><i class="fas fa-history"></i><span>最新文章</span></div><div class="aside-list"><div class="aside-list-item"><a class="thumbnail" href="/2026/12/12/digital-power-dab-phase-shift-control/" title="双向隔离 DC-DC 核心：DAB 双有源桥移相控制、回流功率优化与 ZVS 软开关实战"><img src="/2026/12/12/digital-power-dab-phase-shift-control/gif1_dab_sps_vs_eps.gif" onerror="this.onerror=null;this.src='/img/404.jpg'" alt="双向隔离 DC-DC 核心：DAB 双有源桥移相控制、回流功率优化与 ZVS 软开关实战"/></a><div class="content"><a class="title" href="/2026/12/12/digital-power-dab-phase-shift-control/" title="双向隔离 DC-DC 核心：DAB 双有源桥移相控制、回流功率优化与 ZVS 软开关实战">双向隔离 DC-DC 核心：DAB 双有源桥移相控制、回流功率优化与 ZVS 软开关实战</a><time datetime="2026-12-12T11:45:00.000Z" title="发表于 2026-12-12 19:45:00">2026-12-12</time></div></div><div class="aside-list-item"><a class="thumbnail" href="/2026/12/08/power-emi-emc-conducted-radiated-design/" title="电源 EMI/EMC 整改实战：共模差模分离、LISN 频谱定位与滤波器/PCB 降噪设计"><img src="/2026/12/08/power-emi-emc-conducted-radiated-design/gif1_cm_dm_noise_paths.gif" onerror="this.onerror=null;this.src='/img/404.jpg'" alt="电源 EMI/EMC 整改实战：共模差模分离、LISN 频谱定位与滤波器/PCB 降噪设计"/></a><div class="content"><a class="title" href="/2026/12/08/power-emi-emc-conducted-radiated-design/" title="电源 EMI/EMC 整改实战：共模差模分离、LISN 频谱定位与滤波器/PCB 降噪设计">电源 EMI/EMC 整改实战：共模差模分离、LISN 频谱定位与滤波器/PCB 降噪设计</a><time datetime="2026-12-08T14:25:00.000Z" title="发表于 2026-12-08 22:25:00">2026-12-08</time></div></div><div class="aside-list-item"><a class="thumbnail" href="/2026/12/07/digital-power-totem-pole-pfc/" title="数字图腾柱无桥 PFC 实战：砍掉整流桥、GaN 反向恢复与过零电流尖刺消除"><img src="/2026/12/07/digital-power-totem-pole-pfc/gif1_zero_cross_spike_fix.gif" onerror="this.onerror=null;this.src='/img/404.jpg'" alt="数字图腾柱无桥 PFC 实战：砍掉整流桥、GaN 反向恢复与过零电流尖刺消除"/></a><div class="content"><a class="title" href="/2026/12/07/digital-power-totem-pole-pfc/" title="数字图腾柱无桥 PFC 实战：砍掉整流桥、GaN 反向恢复与过零电流尖刺消除">数字图腾柱无桥 PFC 实战：砍掉整流桥、GaN 反向恢复与过零电流尖刺消除</a><time datetime="2026-12-07T14:55:00.000Z" title="发表于 2026-12-07 22:55:00">2026-12-07</time></div></div><div class="aside-list-item"><a class="thumbnail" href="/2026/12/06/digital-power-llc-resonant-converter/" title="数字电源 LLC 谐振变换器实战：FHA 基波分析、增益曲线调参与 ZVS 软开关条件"><img src="/2026/12/06/digital-power-llc-resonant-converter/gif1_llc_gain_curve.gif" onerror="this.onerror=null;this.src='/img/404.jpg'" alt="数字电源 LLC 谐振变换器实战：FHA 基波分析、增益曲线调参与 ZVS 软开关条件"/></a><div class="content"><a class="title" href="/2026/12/06/digital-power-llc-resonant-converter/" title="数字电源 LLC 谐振变换器实战：FHA 基波分析、增益曲线调参与 ZVS 软开关条件">数字电源 LLC 谐振变换器实战：FHA 基波分析、增益曲线调参与 ZVS 软开关条件</a><time datetime="2026-12-06T11:20:00.000Z" title="发表于 2026-12-06 19:20:00">2026-12-06</time></div></div><div class="aside-list-item"><a class="thumbnail" href="/2026/12/06/power-magnetics-inductor-transformer-design/" title="开关电源磁性元件实战：电感防饱和、气隙计算与高频变压器设计（AP 法 + 趋肤效应 + 三明治绕法）"><img src="/2026/12/06/power-magnetics-inductor-transformer-design/gif1_bh_saturation.gif" onerror="this.onerror=null;this.src='/img/404.jpg'" alt="开关电源磁性元件实战：电感防饱和、气隙计算与高频变压器设计（AP 法 + 趋肤效应 + 三明治绕法）"/></a><div class="content"><a class="title" href="/2026/12/06/power-magnetics-inductor-transformer-design/" title="开关电源磁性元件实战：电感防饱和、气隙计算与高频变压器设计（AP 法 + 趋肤效应 + 三明治绕法）">开关电源磁性元件实战：电感防饱和、气隙计算与高频变压器设计（AP 法 + 趋肤效应 + 三明治绕法）</a><time datetime="2026-12-06T04:45:00.000Z" title="发表于 2026-12-06 12:45:00">2026-12-06</time></div></div></div></div></div></div></main><footer id="footer" style="background-image: url('/img/bg.jpg')"><div id="footer-wrap"><div class="copyright">&copy;2020 - 2026 By 林俊杰</div><div class="footer_custom_text"><p><a style="margin-inline:5px" target="_blank" href="https://hexo.io/"><img src="https://img.shields.io/badge/Frame-Hexo-blue?style=flat&logo=hexo" title="博客框架为 Hexo" alt="HEXO"></a><a style="margin-inline:5px" target="_blank" href="https://butterfly.js.org/"><img src="https://img.shields.io/badge/Theme-Butterfly-6513df?style=flat&logo=bitdefender" title="主题采用 Butterfly" alt="Butterfly"></a><a style="margin-inline:5px" target="_blank" href="https://www.jsdelivr.com/"><img src="https://img.shields.io/badge/CDN-jsDelivr-orange?style=flat&logo=jsDelivr" title="本站使用 Jsdelivr 为静态资源提供CDN加速" alt="Jsdelivr"></a><a style="margin-inline:5px" target="_blank" href="https://github.com/"><img src="https://img.shields.io/badge/Source-Github-d021d6?style=flat&logo=GitHub" title="本站项目由 GitHub 托管" alt="GitHub"></a><a style="margin-inline:5px" target="_blank" href="http://creativecommons.org/licenses/by-nc-sa/4.0/"><img src="https://img.shields.io/badge/Copyright-BY--NC--SA%204.0-d42328?style=flat&logo=Claris" alt="img" title="本站采用知识共享署名-非商业性使用-相同方式共享4.0国际许可协议进行许可"></a></p></div></div></footer></div><div id="rightside"><div id="rightside-config-hide"><button id="readmode" type="button" title="阅读模式"><i class="fas fa-book-open"></i></button><button id="darkmode" type="button" title="浅色和深色模式转换"><i class="fas fa-adjust"></i></button><button id="hide-aside-btn" type="button" title="单栏和双栏切换"><i class="fas fa-arrows-alt-h"></i></button></div><div id="rightside-config-show"><button id="rightside-config" type="button" title="设置"><i class="fas fa-cog fa-spin"></i></button><button class="close" id="mobile-toc-button" type="button" title="目录"><i class="fas fa-list-ul"></i></button><button id="go-up" type="button" title="回到顶部"><span class="scroll-percent"></span><i class="fas fa-arrow-up"></i></button></div></div><div><script src="/js/utils.js?v=4.13.0"></script><script src="/js/main.js?v=4.13.0"></script><script src="https://cdn.jsdelivr.net/npm/@fancyapps/ui@5.0.33/dist/fancybox/fancybox.umd.min.js"></script><div class="js-pjax"><script>if (!window.MathJax) {
+  window.MathJax = {
+    tex: {
+      inlineMath: [['$', '$'], ['\\(', '\\)']],
+      tags: 'ams'
+    },
+    chtml: {
+      scale: 1.1
+    },
+    options: {
+      renderActions: {
+        findScript: [10, doc => {
+          for (const node of document.querySelectorAll('script[type^="math/tex"]')) {
+            const display = !!node.type.match(/; *mode=display/)
+            const math = new doc.options.MathItem(node.textContent, doc.inputJax[0], display)
+            const text = document.createTextNode('')
+            node.parentNode.replaceChild(text, node)
+            math.start = {node: text, delim: '', n: 0}
+            math.end = {node: text, delim: '', n: 0}
+            doc.math.push(math)
+          }
+        }, '']
+      }
+    }
+  }
+  
+  const script = document.createElement('script')
+  script.src = '/js/tex-svg.min.js'
+  script.id = 'MathJax-script'
+  script.async = true
+  document.head.appendChild(script)
+} else {
+  MathJax.startup.document.state(0)
+  MathJax.texReset()
+  MathJax.typesetPromise()
+}</script></div><div class="aplayer no-destroy" data-id="10051718332" data-server="netease" data-type="playlist" data-order="list" data-fixed="true" data-preload="auto" data-autoplay="false" data-mutex="true"></div><script id="canvas_nest" defer="defer" color="0,0,255" opacity="0.7" zIndex="-1" count="99" mobile="false" src="https://cdn.jsdelivr.net/npm/butterfly-extsrc@1.1.3/dist/canvas-nest.min.js"></script><script src="https://cdn.jsdelivr.net/npm/butterfly-extsrc@1.1.3/dist/activate-power-mode.min.js"></script><script>POWERMODE.colorful = true;
+POWERMODE.shake = true;
+POWERMODE.mobile = true;
+document.body.addEventListener('input', POWERMODE);
+</script><link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/aplayer@1.10.1/dist/APlayer.min.css" media="print" onload="this.media='all'"><script src="https://cdn.jsdelivr.net/npm/aplayer@1.10.1/dist/APlayer.min.js"></script><script src="https://cdn.jsdelivr.net/npm/butterfly-extsrc@1.1.3/metingjs/dist/Meting.min.js"></script><script async data-pjax src="//busuanzi.ibruce.info/busuanzi/2.3/busuanzi.pure.mini.js"></script><div id="local-search"><div class="search-dialog"><nav class="search-nav"><span class="search-dialog-title">搜索</span><span id="loading-status"></span><button class="search-close-button"><i class="fas fa-times"></i></button></nav><div class="is-center" id="loading-database"><i class="fas fa-spinner fa-pulse"></i><span>  数据库加载中</span></div><div class="search-wrap"><div id="local-search-input"><div class="local-search-box"><input class="local-search-box--input" placeholder="搜索文章" type="text"/></div></div><hr/><div id="local-search-results"></div><div id="local-search-stats-wrap"></div></div></div><div id="search-mask"></div><script src="/js/search/local-search.js?v=4.13.0"></script></div></div></body></html>
