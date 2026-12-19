@@ -1,0 +1,286 @@
+<!DOCTYPE html><html lang="zh-CN" data-theme="light"><head><meta charset="UTF-8"><meta http-equiv="X-UA-Compatible" content="IE=edge"><meta name="viewport" content="width=device-width, initial-scale=1.0,viewport-fit=cover"><title>数字电源环路离散化与 Bode 图整定实战：从 S 域 Type-III 到 Z 域 3P3Z 差分方程 | 陀飞轮@BLOG</title><meta name="author" content="林俊杰"><meta name="copyright" content="林俊杰"><meta name="format-detection" content="telephone=no"><meta name="theme-color" content="#ffffff"><meta name="description" content="为什么 Simulink&#x2F;Simplis 连续域仿真稳如泰山，一烧进 MCU 就啸叫振荡？本文系统拆解数字控制总延迟 (ZOH + ISR + PWM Shadow) 对 Bode 图相位裕度的侵蚀、Tustin 双线性变换与频率预畸变公式、3P3Z 差分方程 C2000 工程实现，以及软件 FRA 扫频验证方法。">
+<meta property="og:type" content="article">
+<meta property="og:title" content="数字电源环路离散化与 Bode 图整定实战：从 S 域 Type-III 到 Z 域 3P3Z 差分方程">
+<meta property="og:url" content="https://ljj897.github.io/2026/12/19/digital-power-s-to-z-discretization-bode/index.html">
+<meta property="og:site_name" content="陀飞轮@BLOG">
+<meta property="og:description" content="为什么 Simulink&#x2F;Simplis 连续域仿真稳如泰山，一烧进 MCU 就啸叫振荡？本文系统拆解数字控制总延迟 (ZOH + ISR + PWM Shadow) 对 Bode 图相位裕度的侵蚀、Tustin 双线性变换与频率预畸变公式、3P3Z 差分方程 C2000 工程实现，以及软件 FRA 扫频验证方法。">
+<meta property="og:locale" content="zh_CN">
+<meta property="og:image" content="https://ljj897.github.io/2026/12/19/digital-power-s-to-z-discretization-bode/gif1_s_to_z_delay_stability.gif">
+<meta property="article:published_time" content="2026-12-19T12:10:00.000Z">
+<meta property="article:modified_time" content="2026-12-19T12:09:28.193Z">
+<meta property="article:author" content="林俊杰">
+<meta property="article:tag" content="数字电源">
+<meta property="article:tag" content="C2000">
+<meta property="article:tag" content="S域到Z域">
+<meta property="article:tag" content="Bode图整定">
+<meta property="article:tag" content="3P3Z">
+<meta property="article:tag" content="双线性变换">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:image" content="https://ljj897.github.io/2026/12/19/digital-power-s-to-z-discretization-bode/gif1_s_to_z_delay_stability.gif"><link rel="shortcut icon" href="/images/favicon.ico"><link rel="canonical" href="https://ljj897.github.io/2026/12/19/digital-power-s-to-z-discretization-bode/index.html"><link rel="preconnect" href="//cdn.jsdelivr.net"/><link rel="preconnect" href="//busuanzi.ibruce.info"/><link rel="stylesheet" href="/css/index.css?v=4.13.0"><link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free@6.5.1/css/all.min.css"><link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fancyapps/ui@5.0.33/dist/fancybox/fancybox.min.css" media="print" onload="this.media='all'"><script>const GLOBAL_CONFIG = {
+  root: '/',
+  algolia: undefined,
+  localSearch: {"path":"/search.xml","preload":false,"top_n_per_article":1,"unescape":false,"languages":{"hits_empty":"找不到您查询的内容：${query}","hits_stats":"共找到 ${hits} 篇文章"}},
+  translate: undefined,
+  noticeOutdate: undefined,
+  highlight: {"plugin":"highlight.js","highlightCopy":true,"highlightLang":true,"highlightHeightLimit":false},
+  copy: {
+    success: '复制成功',
+    error: '复制错误',
+    noSupport: '浏览器不支持'
+  },
+  relativeDate: {
+    homepage: false,
+    post: false
+  },
+  runtime: '',
+  dateSuffix: {
+    just: '刚刚',
+    min: '分钟前',
+    hour: '小时前',
+    day: '天前',
+    month: '个月前'
+  },
+  copyright: undefined,
+  lightbox: 'fancybox',
+  Snackbar: undefined,
+  infinitegrid: {
+    js: 'https://cdn.jsdelivr.net/npm/@egjs/infinitegrid@4.11.1/dist/infinitegrid.min.js',
+    buttonText: '加载更多'
+  },
+  isPhotoFigcaption: false,
+  islazyload: false,
+  isAnchor: false,
+  percent: {
+    toc: true,
+    rightside: false,
+  },
+  autoDarkmode: false
+}</script><script id="config-diff">var GLOBAL_CONFIG_SITE = {
+  title: '数字电源环路离散化与 Bode 图整定实战：从 S 域 Type-III 到 Z 域 3P3Z 差分方程',
+  isPost: true,
+  isHome: false,
+  isHighlightShrink: false,
+  isToc: true,
+  postUpdate: '2026-12-19 20:09:28'
+}</script><script>(win=>{
+      win.saveToLocal = {
+        set: (key, value, ttl) => {
+          if (ttl === 0) return
+          const now = Date.now()
+          const expiry = now + ttl * 86400000
+          const item = {
+            value,
+            expiry
+          }
+          localStorage.setItem(key, JSON.stringify(item))
+        },
+      
+        get: key => {
+          const itemStr = localStorage.getItem(key)
+      
+          if (!itemStr) {
+            return undefined
+          }
+          const item = JSON.parse(itemStr)
+          const now = Date.now()
+      
+          if (now > item.expiry) {
+            localStorage.removeItem(key)
+            return undefined
+          }
+          return item.value
+        }
+      }
+    
+      win.getScript = (url, attr = {}) => new Promise((resolve, reject) => {
+        const script = document.createElement('script')
+        script.src = url
+        script.async = true
+        script.onerror = reject
+        script.onload = script.onreadystatechange = function() {
+          const loadState = this.readyState
+          if (loadState && loadState !== 'loaded' && loadState !== 'complete') return
+          script.onload = script.onreadystatechange = null
+          resolve()
+        }
+
+        Object.keys(attr).forEach(key => {
+          script.setAttribute(key, attr[key])
+        })
+
+        document.head.appendChild(script)
+      })
+    
+      win.getCSS = (url, id = false) => new Promise((resolve, reject) => {
+        const link = document.createElement('link')
+        link.rel = 'stylesheet'
+        link.href = url
+        if (id) link.id = id
+        link.onerror = reject
+        link.onload = link.onreadystatechange = function() {
+          const loadState = this.readyState
+          if (loadState && loadState !== 'loaded' && loadState !== 'complete') return
+          link.onload = link.onreadystatechange = null
+          resolve()
+        }
+        document.head.appendChild(link)
+      })
+    
+      win.activateDarkMode = () => {
+        document.documentElement.setAttribute('data-theme', 'dark')
+        if (document.querySelector('meta[name="theme-color"]') !== null) {
+          document.querySelector('meta[name="theme-color"]').setAttribute('content', '#0d0d0d')
+        }
+      }
+      win.activateLightMode = () => {
+        document.documentElement.setAttribute('data-theme', 'light')
+        if (document.querySelector('meta[name="theme-color"]') !== null) {
+          document.querySelector('meta[name="theme-color"]').setAttribute('content', '#ffffff')
+        }
+      }
+      const t = saveToLocal.get('theme')
+    
+        if (t === 'dark') activateDarkMode()
+        else if (t === 'light') activateLightMode()
+      
+      const asideStatus = saveToLocal.get('aside-status')
+      if (asideStatus !== undefined) {
+        if (asideStatus === 'hide') {
+          document.documentElement.classList.add('hide-aside')
+        } else {
+          document.documentElement.classList.remove('hide-aside')
+        }
+      }
+    
+      const detectApple = () => {
+        if(/iPad|iPhone|iPod|Macintosh/.test(navigator.userAgent)){
+          document.documentElement.classList.add('apple')
+        }
+      }
+      detectApple()
+    })(window)</script><link rel="stylesheet" href="/css/mystyle.css"><meta name="generator" content="Hexo 7.3.0"></head><body><div id="sidebar"><div id="menu-mask"></div><div id="sidebar-menus"><div class="avatar-img is-center"><img src="/img/me.png" onerror="onerror=null;src='/img/friend_404.gif'" alt="avatar"/></div><div class="sidebar-site-data site-data is-center"><a href="/archives/"><div class="headline">文章</div><div class="length-num">22</div></a><a href="/tags/"><div class="headline">标签</div><div class="length-num">65</div></a><a href="/categories/"><div class="headline">分类</div><div class="length-num">6</div></a></div><hr class="custom-hr"/><div class="menus_items"><div class="menus_item"><a class="site-page" href="/"><i class="fa-fw fas fa-home"></i><span> 主页</span></a></div><div class="menus_item"><a class="site-page group" href="javascript:void(0);"><span> 博文</span><i class="fas fa-chevron-down"></i></a><ul class="menus_item_child"><li><a class="site-page child" href="/categories/"><i class="fa-fw fa fa-archive"></i><span> 分类</span></a></li><li><a class="site-page child" href="/tags/"><i class="fa-fw fa fa-tags"></i><span> 标签</span></a></li><li><a class="site-page child" href="/archives/"><i class="fa-fw fa fa-folder-open"></i><span> 归档</span></a></li></ul></div><div class="menus_item"><a class="site-page group" href="javascript:void(0);"><span> 生活</span><i class="fas fa-chevron-down"></i></a><ul class="menus_item_child"><li><a class="site-page child" href="/shuoshuo/"><i class="fa-fw fa fa-comments-o"></i><span> 分享</span></a></li><li><a class="site-page child" href="/photos/"><i class="fa-fw fa fa-camera-retro"></i><span> 相册</span></a></li></ul></div><div class="menus_item"><a class="site-page" href="/links/"><i class="fa-fw fa fa-link"></i><span> 友链</span></a></div><div class="menus_item"><a class="site-page" href="/comment/"><i class="fa-fw fa fa-paper-plane"></i><span> 留言板</span></a></div><div class="menus_item"><a class="site-page" href="/about/"><i class="fa-fw fas fa-heart"></i><span> 关于笔者</span></a></div></div></div></div><div class="post" id="body-wrap"><header class="post-bg" id="page-header" style="background-image: url('/2026/12/19/digital-power-s-to-z-discretization-bode/gif1_s_to_z_delay_stability.gif')"><nav id="nav"><span id="blog-info"><a href="/" title="陀飞轮@BLOG"><img class="site-icon" src="/img/logo.png"/><span class="site-name">陀飞轮@BLOG</span></a></span><div id="menus"><div id="search-button"><a class="site-page social-icon search" href="javascript:void(0);"><i class="fas fa-search fa-fw"></i><span> 搜索</span></a></div><div class="menus_items"><div class="menus_item"><a class="site-page" href="/"><i class="fa-fw fas fa-home"></i><span> 主页</span></a></div><div class="menus_item"><a class="site-page group" href="javascript:void(0);"><span> 博文</span><i class="fas fa-chevron-down"></i></a><ul class="menus_item_child"><li><a class="site-page child" href="/categories/"><i class="fa-fw fa fa-archive"></i><span> 分类</span></a></li><li><a class="site-page child" href="/tags/"><i class="fa-fw fa fa-tags"></i><span> 标签</span></a></li><li><a class="site-page child" href="/archives/"><i class="fa-fw fa fa-folder-open"></i><span> 归档</span></a></li></ul></div><div class="menus_item"><a class="site-page group" href="javascript:void(0);"><span> 生活</span><i class="fas fa-chevron-down"></i></a><ul class="menus_item_child"><li><a class="site-page child" href="/shuoshuo/"><i class="fa-fw fa fa-comments-o"></i><span> 分享</span></a></li><li><a class="site-page child" href="/photos/"><i class="fa-fw fa fa-camera-retro"></i><span> 相册</span></a></li></ul></div><div class="menus_item"><a class="site-page" href="/links/"><i class="fa-fw fa fa-link"></i><span> 友链</span></a></div><div class="menus_item"><a class="site-page" href="/comment/"><i class="fa-fw fa fa-paper-plane"></i><span> 留言板</span></a></div><div class="menus_item"><a class="site-page" href="/about/"><i class="fa-fw fas fa-heart"></i><span> 关于笔者</span></a></div></div><div id="toggle-menu"><a class="site-page" href="javascript:void(0);"><i class="fas fa-bars fa-fw"></i></a></div></div></nav><div id="post-info"><h1 class="post-title">数字电源环路离散化与 Bode 图整定实战：从 S 域 Type-III 到 Z 域 3P3Z 差分方程</h1><div id="post-meta"><div class="meta-firstline"><span class="post-meta-date"><i class="far fa-calendar-alt fa-fw post-meta-icon"></i><span class="post-meta-label">发表于</span><time class="post-meta-date-created" datetime="2026-12-19T12:10:00.000Z" title="发表于 2026-12-19 20:10:00">2026-12-19</time><span class="post-meta-separator">|</span><i class="fas fa-history fa-fw post-meta-icon"></i><span class="post-meta-label">更新于</span><time class="post-meta-date-updated" datetime="2026-12-19T12:09:28.193Z" title="更新于 2026-12-19 20:09:28">2026-12-19</time></span><span class="post-meta-categories"><span class="post-meta-separator">|</span><i class="fas fa-inbox fa-fw post-meta-icon"></i><a class="post-meta-categories" href="/categories/%E7%A1%AC%E4%BB%B6%E4%B8%8E%E7%94%B5%E5%8A%9B%E7%94%B5%E5%AD%90/">硬件与电力电子</a></span></div><div class="meta-secondline"><span class="post-meta-separator">|</span><span class="post-meta-pv-cv" id="" data-flag-title="数字电源环路离散化与 Bode 图整定实战：从 S 域 Type-III 到 Z 域 3P3Z 差分方程"><i class="far fa-eye fa-fw post-meta-icon"></i><span class="post-meta-label">阅读量:</span><span id="busuanzi_value_page_pv"><i class="fa-solid fa-spinner fa-spin"></i></span></span></div></div></div></header><main class="layout" id="content-inner"><div id="post"><article class="post-content" id="article-container"><p>在之前的 <a href="https://ljj897.github.io/2026/11/29/digital-power-anti-windup-pid/">抗积分饱和 PID</a> 与 <a href="https://ljj897.github.io/2026/12/03/digital-power-dual-loop-control/">双闭环控制</a> 中，我们把数字电源的控制架构搭了起来。但很多工程师在把算法真正落地到 <code>C2000</code> 或 <code>STM32G4</code> 时，都会遇到一个经典噩梦：</p>
+<blockquote>
+<p><strong>连续域（S 域）Bode 图算出 $40^\circ\sim 60^\circ$ 相位裕度、仿真阶跃响应丝滑无比；代码一烧进板子，轻载或切载直接啸叫、输出电压剧烈振铃甚至炸机！</strong></p>
+</blockquote>
+<p>问题的根源往往只有两个：<strong>1.5 拍数字延迟把相位裕度吃光了</strong>，以及 <strong>S 域到 Z 域离散化在高频段发生了频率翘曲（Frequency Warping）</strong>。今天把从 S 域补偿器设计、Z 域离散化、C 语言 <code>3P3Z</code> 实现到软件 FRA 扫频验证的全链路一次讲透。</p>
+<hr>
+<h2 id="一、为什么仿真稳如泰山，一上板子就啸叫？"><a href="#一、为什么仿真稳如泰山，一上板子就啸叫？" class="headerlink" title="一、为什么仿真稳如泰山，一上板子就啸叫？"></a>一、为什么仿真稳如泰山，一上板子就啸叫？</h2><p>在连续域模拟电源（例如 TL431 + 运放构成的 Type-II &#x2F; Type-III 补偿器）中，信号传输几乎没有采样延迟；但在数字电源中，从 <strong>ADC 采样输出电压</strong> 到 <strong>PWM 占空比真正作用于功率管</strong>，存在不可避免的离散时间延迟 $T_d$：</p>
+<ol>
+<li><strong>计算与 PWM 影子寄存器装载延迟（$T_{\text{comp}} \approx 0.5\sim 1.0,T_s$）</strong>：ADC 触发采样后进入 ISR 中断算完 <code>3P3Z</code>，写入 <code>CMPA</code> 影子寄存器，通常要等到下一个 <code>CTR = 0</code>（或 <code>CTR = PRD</code>）周期边界才会生效。</li>
+<li><strong>零阶保持器效应（ZOH, Zero-Order Hold, $T_{\text{ZOH}} &#x3D; 0.5,T_s$）</strong>：在一个开关周期 $T_s$ 内，PWM 占空比保持恒定，其频域传递函数为：<br>$$G_{\text{ZOH}}(s) &#x3D; \frac{1 - e^{-s T_s}}{s T_s} \approx e^{-s \cdot 0.5 T_s}$$</li>
+</ol>
+<p>两者叠加，标准单采样单更新架构的总延迟通常高达 **$T_d &#x3D; 1.0,T_s \sim 1.5,T_s$**。它对幅频特性 $|T(j\omega)|$ 没有任何影响，但会直接在开环相位上额外扣除：<br>$$\Delta \phi_{\text{delay}}(f) &#x3D; -360^\circ \cdot f \cdot T_d$$</p>
+<p>以开关频率 $f_s &#x3D; 100\text{ kHz}$ 的电压模式 Buck 变换器为例，下图展示了当穿越频率 $f_c$ 从 $3.5\text{ kHz}$ 逐步推高到 $18\text{ kHz}$ 时，数字延迟 $T_d &#x3D; 1.25,T_s$ 如何一步步吞噬相位裕度并诱发闭环振荡：</p>
+<p><img src="/2026/12/19/digital-power-s-to-z-discretization-bode/gif1_s_to_z_delay_stability.gif" alt="穿越频率推高时数字延迟对相位裕度与阶跃响应的侵蚀"></p>
+<h3 id="动图与量化对比：延迟到底吃掉了多少相位？"><a href="#动图与量化对比：延迟到底吃掉了多少相位？" class="headerlink" title="动图与量化对比：延迟到底吃掉了多少相位？"></a>动图与量化对比：延迟到底吃掉了多少相位？</h3><p>为了看得更精确，我们把穿越频率固定在 $f_c &#x3D; 8\text{ kHz}$（即 $f_s &#x2F; 12.5$），分别对比 $T_d &#x3D; 0$、$0.5,T_s$、$1.0,T_s$ 和 $1.5,T_s$ 下的开环 Bode 图：</p>
+<p><img src="/2026/12/19/digital-power-s-to-z-discretization-bode/fig1_digital_delay_bode.png" alt="数字控制延迟对开环 Bode 图相位裕度的侵蚀"></p>
+<p>从图中实测数据可以看到极其残酷的退化过程：</p>
+<ul>
+<li><strong>理想连续域（$T_d &#x3D; 0$）</strong>：$\text{PM} &#x3D; 42.1^\circ$，完全满足工程稳定要求；</li>
+<li><strong>仅计入 ZOH（$T_d &#x3D; 0.5,T_s$）</strong>：被吃掉 $14.4^\circ$，跌至 $\text{PM} &#x3D; 27.7^\circ$；</li>
+<li><strong>计入单拍计算+PWM 更新（$T_d &#x3D; 1.0,T_s$）</strong>：被吃掉 $28.8^\circ$，仅剩 $\text{PM} &#x3D; 13.4^\circ$，阶跃响应会出现明显振铃；</li>
+<li><strong>完整数字链路（$T_d &#x3D; 1.5,T_s$）</strong>：直接被吃掉 $43.2^\circ$，**$\text{PM} &#x3D; -1.0^\circ$，开环相位跌破 $-180^\circ$ 临界线，上电直接振荡！**</li>
+</ul>
+<blockquote>
+<p><strong>工程铁律</strong>：在连续域做 Bode 图整定时，<strong>必须把 $e^{-s T_d}$ 提前乘进开环传递函数里</strong>，或者把目标相位裕度留足到 $60^\circ\sim 75^\circ$，并严格限制单更新模式下的穿越频率 **$f_c \le \frac{f_s}{10}$**（极限不超过 $\frac{f_s}{6}$）。</p>
+</blockquote>
+<hr>
+<h2 id="二、S-域-→-Z-域离散化：欧拉法、Tustin-与频率预畸变"><a href="#二、S-域-→-Z-域离散化：欧拉法、Tustin-与频率预畸变" class="headerlink" title="二、S 域 → Z 域离散化：欧拉法、Tustin 与频率预畸变"></a>二、S 域 → Z 域离散化：欧拉法、Tustin 与频率预畸变</h2><p>确定了含延迟的连续域补偿器 $G_c(s)$ 后，下一步就是把它离散化成 Z 域传递函数 $G_c(z)$。工程上常用的三种方法对比如下：</p>
+<p><img src="/2026/12/19/digital-power-s-to-z-discretization-bode/fig2_tustin_vs_euler_warping.png" alt="S 域到 Z 域离散化方法对比与高频频率翘曲"></p>
+<ol>
+<li><strong>前向&#x2F;后向欧拉法（Forward &#x2F; Backward Euler）</strong>：<ul>
+<li>后向欧拉替换关系：$s \leftarrow \frac{1 - z^{-1}}{T_s}$。</li>
+<li><strong>特点</strong>：计算最简单，稳定性好（左半 S 平面映射到 Z 平面单位圆内），但如上图红色虚线所示，<strong>在高频段（接近奈奎斯特频率 $f_s&#x2F;2$）会产生严重的相位滞后失真</strong>，不适合高频 Type-III 零极点补偿器。</li>
+</ul>
+</li>
+<li><strong>双线性变换（Tustin &#x2F; Bilinear Transform）</strong>：<ul>
+<li>替换关系：<br>$$s \leftarrow \frac{2}{T_s} \cdot \frac{1 - z^{-1}}{1 + z^{-1}}$$</li>
+<li><strong>特点</strong>：精度远高于欧拉法，且能把整个虚轴 $j\omega$ 映射到单位圆上，不会出现混叠。但它存在<strong>频率翘曲（Frequency Warping）</strong>——连续域角频率 $\omega_a$ 会被非线性压缩到离散域角频率 $\omega_d$：<br>$$\omega_d &#x3D; \frac{2}{T_s} \arctan\left(\frac{\omega_a T_s}{2}\right)$$</li>
+</ul>
+</li>
+<li><strong>预畸变双线性变换（Pre-warped Tustin）</strong>：<ul>
+<li>当补偿器中有高频谐振峰、陷波器（如 $100\text{ Hz}$ 二次纹波陷波）或靠近 $f_s&#x2F;4$ 的高频极点 $\omega_p$ 时，必须把 Tustin 系数 $\frac{2}{T_s}$ 替换为预畸变增益 $K_{\text{pw}}$，使关键频率点精确对齐：<br>$$s \leftarrow \frac{\omega_p}{\tan\left(\frac{\omega_p T_s}{2}\right)} \cdot \frac{1 - z^{-1}}{1 + z^{-1}}$$</li>
+<li>如上图绿色曲线所示，在目标极点 $f_p &#x3D; 25\text{ kHz}$ 处，预畸变 Tustin 的幅频与相频几乎与理想连续域完全重合。</li>
+</ul>
+</li>
+</ol>
+<hr>
+<h2 id="三、从传递函数到-MCU-代码：3P3Z-差分方程与-C2000-实现"><a href="#三、从传递函数到-MCU-代码：3P3Z-差分方程与-C2000-实现" class="headerlink" title="三、从传递函数到 MCU 代码：3P3Z 差分方程与 C2000 实现"></a>三、从传递函数到 MCU 代码：<code>3P3Z</code> 差分方程与 C2000 实现</h2><p>无论是 Type-II（对应 <code>2P2Z</code>）还是 Type-III（对应 <code>3P3Z</code>）补偿器，经过 Tustin 离散化并化简为 $z^{-1}$ 的有理分式后，都可以统一写成一个标准的 <strong>3 极点 3 零点（3P3Z）</strong> Z 域传递函数：</p>
+<p>$$G_c(z) &#x3D; \frac{U(z)}{E(z)} &#x3D; \frac{b_0 + b_1 z^{-1} + b_2 z^{-2} + b_3 z^{-3}}{1 - a_1 z^{-1} - a_2 z^{-2} - a_3 z^{-3}}$$</p>
+<p><em>(注：这里分母采用减号约定，与 TI <code>DCL</code> 数字控制库一致，便于直接写为乘加指令 <code>MAC</code>。)</em></p>
+<p><img src="/2026/12/19/digital-power-s-to-z-discretization-bode/fig3_2p2z_3p3z_c2000_flow.png" alt="数字电源闭环流水线与 3P3Z 差分方程及 FRA 扫频架构"></p>
+<p>写成时域差分方程，就是 MCU 中断里每个开关周期执行一次的核心代码：<br>$$u[n] &#x3D; b_0 e[n] + b_1 e[n-1] + b_2 e[n-2] + b_3 e[n-3] + a_1 u[n-1] + a_2 u[n-2] + a_3 u[n-3]$$</p>
+<h3 id="C2000-STM32G4-工程级-3P3Z-实现（含抗饱和限幅）"><a href="#C2000-STM32G4-工程级-3P3Z-实现（含抗饱和限幅）" class="headerlink" title="C2000 &#x2F; STM32G4 工程级 3P3Z 实现（含抗饱和限幅）"></a>C2000 &#x2F; STM32G4 工程级 3P3Z 实现（含抗饱和限幅）</h3><p>下面是一段可直接用于 <code>C2000</code>（带 FPU&#x2F;TMU）或 <code>STM32G4</code> 的标准 <code>3P3Z</code> 控制器代码。注意两点工程细节：</p>
+<ol>
+<li><strong>输出限幅必须同时写回 <code>u1</code> 历史状态</strong>，否则一旦触发占空比限幅，历史项 <code>a1*u1 + a2*u2 + a3*u3</code> 会导致严重的积分&#x2F;高阶饱和失控；</li>
+<li><strong>尽可能缩短 ISR 采样到 <code>CMPA</code> 写入的路径</strong>，把控制计算放在高优先级中断最前端，压低 $T_d$。</li>
+</ol>
+<figure class="highlight c"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br><span class="line">20</span><br><span class="line">21</span><br><span class="line">22</span><br><span class="line">23</span><br><span class="line">24</span><br><span class="line">25</span><br><span class="line">26</span><br><span class="line">27</span><br><span class="line">28</span><br><span class="line">29</span><br><span class="line">30</span><br><span class="line">31</span><br><span class="line">32</span><br><span class="line">33</span><br><span class="line">34</span><br><span class="line">35</span><br><span class="line">36</span><br><span class="line">37</span><br></pre></td><td class="code"><pre><span class="line"><span class="keyword">typedef</span> <span class="class"><span class="keyword">struct</span> &#123;</span></span><br><span class="line">    <span class="type">float</span> b0, b1, b2, b3;   <span class="comment">// 零点前向系数</span></span><br><span class="line">    <span class="type">float</span> a1, a2, a3;       <span class="comment">// 极点反馈系数 (已在公式中取负号，此处直接相加)</span></span><br><span class="line">    <span class="type">float</span> e1, e2, e3;       <span class="comment">// 历史误差 e[n-1], e[n-2], e[n-3]</span></span><br><span class="line">    <span class="type">float</span> u1, u2, u3;       <span class="comment">// 历史输出 u[n-1], u[n-2], u[n-3]</span></span><br><span class="line">    <span class="type">float</span> u_min, u_max;     <span class="comment">// 占空比/移相角安全限幅</span></span><br><span class="line">&#125; DCL_DF13_t;</span><br><span class="line"></span><br><span class="line"><span class="type">static</span> <span class="keyword">inline</span> <span class="type">float</span> <span class="title function_">Run_3P3Z_Controller</span><span class="params">(DCL_DF13_t *ctrl, <span class="type">float</span> err_now)</span></span><br><span class="line">&#123;</span><br><span class="line">    <span class="comment">// 1. 计算 3P3Z 差分方程 (Direct Form I，抗饱和状态更新最直观)</span></span><br><span class="line">    <span class="type">float</span> out = ctrl-&gt;b0 * err_now</span><br><span class="line">              + ctrl-&gt;b1 * ctrl-&gt;e1</span><br><span class="line">              + ctrl-&gt;b2 * ctrl-&gt;e2</span><br><span class="line">              + ctrl-&gt;b3 * ctrl-&gt;e3</span><br><span class="line">              + ctrl-&gt;a1 * ctrl-&gt;u1</span><br><span class="line">              + ctrl-&gt;a2 * ctrl-&gt;u2</span><br><span class="line">              + ctrl-&gt;a3 * ctrl-&gt;u3;</span><br><span class="line"></span><br><span class="line">    <span class="comment">// 2. 严格输出限幅 (Anti-Windup Clamping)</span></span><br><span class="line">    <span class="keyword">if</span> (out &gt; ctrl-&gt;u_max) &#123;</span><br><span class="line">        out = ctrl-&gt;u_max;</span><br><span class="line">    &#125; <span class="keyword">else</span> <span class="keyword">if</span> (out &lt; ctrl-&gt;u_min) &#123;</span><br><span class="line">        out = ctrl-&gt;u_min;</span><br><span class="line">    &#125;</span><br><span class="line"></span><br><span class="line">    <span class="comment">// 3. 更新历史状态 (必须在限幅之后更新 u1，防止饱和累计)</span></span><br><span class="line">    ctrl-&gt;e3 = ctrl-&gt;e2;</span><br><span class="line">    ctrl-&gt;e2 = ctrl-&gt;e1;</span><br><span class="line">    ctrl-&gt;e1 = err_now;</span><br><span class="line"></span><br><span class="line">    ctrl-&gt;u3 = ctrl-&gt;u2;</span><br><span class="line">    ctrl-&gt;u2 = ctrl-&gt;u1;</span><br><span class="line">    ctrl-&gt;u1 = out;</span><br><span class="line"></span><br><span class="line">    <span class="keyword">return</span> out;</span><br><span class="line">&#125;</span><br></pre></td></tr></table></figure>
+
+<blockquote>
+<p><strong>Tip</strong>：如果你的项目已经使用过 <code>2P2Z</code>（Type-II），只需把上述结构体中的 <code>b3 = 0.0f</code>、<code>a3 = 0.0f</code> 即可无缝复用同一套框架；在 TI C2000 上还可以直接调用硬件优化的 <code>DCL_runDF22_C1()</code> 放到 <strong>CLA 协处理器</strong> 中运行，把计算延迟进一步压到微秒级。</p>
+</blockquote>
+<hr>
+<h2 id="四、上板实测验证：软件-FRA-扫频是怎么做的？"><a href="#四、上板实测验证：软件-FRA-扫频是怎么做的？" class="headerlink" title="四、上板实测验证：软件 FRA 扫频是怎么做的？"></a>四、上板实测验证：软件 FRA 扫频是怎么做的？</h2><p>公式算得再准，实际功率板上的电感感量随直流偏置跌落、电容 ESR 随温度漂移、光耦&#x2F;采样运放带宽限制，都会让真实开环 Bode 图和理论模型产生偏差。在没有昂贵隔离网络分析仪（如 Bode 100）时，可以直接在固件里嵌入 <strong>软件 FRA（Frequency Response Analyzer，参考 TI <code>SFRA</code> 思路）</strong>：</p>
+<ol>
+<li><strong>小信号扰动注入</strong>：如上图框图所示，在闭环参考值 <code>Vref</code>（或补偿器输出后）叠加一个小幅正弦扰动 $A \sin(\omega_k n T_s)$，幅值通常取额定值的 $1%\sim 3%$，保证系统处于线性小信号区且不触发保护。</li>
+<li><strong>双通道单频 DFT 相关提取</strong>：在每个扫频点 $f_k$ 等待几个周期进入稳态后，同步采集扰动前信号 <code>A 点</code>（如注入后总误差或参考）与扰动后返回信号 <code>B 点</code>（如反馈电压），用正交正余弦乘累加（Goertzel &#x2F; 单点 DFT）提取两点在频率 $f_k$ 处的复数向量 $V_A(j\omega_k)$ 与 $V_B(j\omega_k)$。</li>
+<li><strong>还原开环传递函数</strong>：<br>$$T(j\omega_k) &#x3D; -\frac{V_B(j\omega_k)}{V_A(j\omega_k) - V_B(j\omega_k)} \quad \text{（或按注入点直接比值）}$$<br>扫完 $20\text{ Hz}\sim f_s&#x2F;2$ 的对数频点后，通过串口吐给上位机绘制实测 Bode 图，直接读出真实穿越频率 $f_c$、相位裕度 $\text{PM}$ 与增益裕度 $\text{GM}$。</li>
+</ol>
+<hr>
+<h2 id="五、工程选型与整定-Checklist"><a href="#五、工程选型与整定-Checklist" class="headerlink" title="五、工程选型与整定 Checklist"></a>五、工程选型与整定 Checklist</h2><p>最后给出一份数字电源环路离散化落地的自查清单：</p>
+<ol>
+<li><strong>延迟预算优先</strong>：算 Bode 图时先按 $T_d &#x3D; 1.5,T_s$ 计入纯延迟；若想把带宽推高到 $f_s &#x2F; 6$ 以上，考虑采用 <strong>立即更新（Immediate PWM Update）</strong> 或 <strong>过采样&#x2F;双采样双更新</strong> 压低 $T_d$。</li>
+<li><strong>离散方法选择</strong>：常规低频积分&#x2F;Type-II 可用 Tustin；含高频极点或 $100\text{ Hz}&#x2F;120\text{ Hz}$ 陷波器必须用 <strong>预畸变 Tustin</strong>（或 MATLAB <code>c2d(Gc, Ts, &#39;prewarp&#39;, w0)</code>）。</li>
+<li><strong>状态限幅保护</strong>：<code>3P3Z</code> 历史输出 <code>u1</code> 必须保存<strong>限幅后</strong>的值，防止负载突卸或短路恢复时出现剧烈超调。</li>
+<li><strong>实物扫频闭环</strong>：新板子第一次带载定型，务必跑一次软件 FRA（或接 Bode 100），确认全输入电压、轻载&#x2F;满载工况下 $\text{PM} \ge 45^\circ$、$\text{GM} \ge 6\text{ dB}$。</li>
+</ol>
+<hr>
+<h2 id="参考资料"><a href="#参考资料" class="headerlink" title="参考资料"></a>参考资料</h2><ol>
+<li><strong>Texas Instruments SPRABT2 &#x2F; DCL</strong>: *Digital Control Library (DCL) User’s Guide &amp; Software Frequency Response Analyzer (SFRA)*（<code>DF13</code> &#x2F; <code>DF22</code> 差分方程结构与软件扫频注入原理）。</li>
+<li>本系列前作联动：<ul>
+<li><a href="https://ljj897.github.io/2026/11/29/digital-power-anti-windup-pid/">数字电源抗积分饱和 PID 实战：位置式 vs 增量式与 C 语言实现</a></li>
+<li><a href="https://ljj897.github.io/2026/12/03/digital-power-dual-loop-control/">数字电源双闭环控制实战：电压外环 + 电流内环解耦与前馈</a></li>
+</ul>
+</li>
+</ol>
+</article><div class="post-copyright"><div class="post-copyright__author"><span class="post-copyright-meta"><i class="fas fa-circle-user fa-fw"></i>文章作者: </span><span class="post-copyright-info"><a href="https://ljj897.github.io">林俊杰</a></span></div><div class="post-copyright__type"><span class="post-copyright-meta"><i class="fas fa-square-arrow-up-right fa-fw"></i>文章链接: </span><span class="post-copyright-info"><a href="https://ljj897.github.io/2026/12/19/digital-power-s-to-z-discretization-bode/">https://ljj897.github.io/2026/12/19/digital-power-s-to-z-discretization-bode/</a></span></div><div class="post-copyright__notice"><span class="post-copyright-meta"><i class="fas fa-circle-exclamation fa-fw"></i>版权声明: </span><span class="post-copyright-info">本博客所有文章除特别声明外，均采用 <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/" target="_blank">CC BY-NC-SA 4.0</a> 许可协议。转载请注明来自 <a href="https://ljj897.github.io" target="_blank">陀飞轮@BLOG</a>！</span></div></div><div class="tag_share"><div class="post-meta__tag-list"><a class="post-meta__tags" href="/tags/%E6%95%B0%E5%AD%97%E7%94%B5%E6%BA%90/">数字电源</a><a class="post-meta__tags" href="/tags/C2000/">C2000</a><a class="post-meta__tags" href="/tags/S%E5%9F%9F%E5%88%B0Z%E5%9F%9F/">S域到Z域</a><a class="post-meta__tags" href="/tags/Bode%E5%9B%BE%E6%95%B4%E5%AE%9A/">Bode图整定</a><a class="post-meta__tags" href="/tags/3P3Z/">3P3Z</a><a class="post-meta__tags" href="/tags/%E5%8F%8C%E7%BA%BF%E6%80%A7%E5%8F%98%E6%8D%A2/">双线性变换</a></div><div class="post_share"><div class="social-share" data-image="/2026/12/19/digital-power-s-to-z-discretization-bode/gif1_s_to_z_delay_stability.gif" data-sites="facebook,twitter,wechat,weibo,qq"></div><link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/butterfly-extsrc@1.1.3/sharejs/dist/css/share.min.css" media="print" onload="this.media='all'"><script src="https://cdn.jsdelivr.net/npm/butterfly-extsrc@1.1.3/sharejs/dist/js/social-share.min.js" defer></script></div></div><nav class="pagination-post" id="pagination"><div class="next-post pull-full"><a href="/2026/12/12/digital-power-dab-phase-shift-control/" title="双向隔离 DC-DC 核心：DAB 双有源桥移相控制、回流功率优化与 ZVS 软开关实战"><img class="cover" src="/2026/12/12/digital-power-dab-phase-shift-control/gif1_dab_sps_vs_eps.gif" onerror="onerror=null;src='/img/404.jpg'" alt="cover of next post"><div class="pagination-info"><div class="label">下一篇</div><div class="next_info">双向隔离 DC-DC 核心：DAB 双有源桥移相控制、回流功率优化与 ZVS 软开关实战</div></div></a></div></nav><div class="relatedPosts"><div class="headline"><i class="fas fa-thumbs-up fa-fw"></i><span>相关推荐</span></div><div class="relatedPosts-list"><div><a href="/2026/11/29/digital-power-anti-windup-pid/" title="数字电源控制基石：抗积分饱和 PID 与位置&#x2F;增量式算法深度对比（附 C 语言精华实现）"><img class="cover" src="/2026/11/29/digital-power-anti-windup-pid/fig4_antiwindup_sim.png" alt="cover"><div class="content is-center"><div class="date"><i class="far fa-calendar-alt fa-fw"></i> 2026-11-29</div><div class="title">数字电源控制基石：抗积分饱和 PID 与位置&#x2F;增量式算法深度对比（附 C 语言精华实现）</div></div></a></div><div><a href="/2026/12/12/digital-power-dab-phase-shift-control/" title="双向隔离 DC-DC 核心：DAB 双有源桥移相控制、回流功率优化与 ZVS 软开关实战"><img class="cover" src="/2026/12/12/digital-power-dab-phase-shift-control/gif1_dab_sps_vs_eps.gif" alt="cover"><div class="content is-center"><div class="date"><i class="far fa-calendar-alt fa-fw"></i> 2026-12-12</div><div class="title">双向隔离 DC-DC 核心：DAB 双有源桥移相控制、回流功率优化与 ZVS 软开关实战</div></div></a></div><div><a href="/2026/12/03/digital-power-dual-loop-control/" title="数字电源双闭环控制全解：电压外环 + 电流内环、Type II&#x2F;III 零极点补偿与前馈解耦（附 C 语言 ISR 实战）"><img class="cover" src="/2026/12/03/digital-power-dual-loop-control/fig4_bode_type2_type3.png" alt="cover"><div class="content is-center"><div class="date"><i class="far fa-calendar-alt fa-fw"></i> 2026-12-03</div><div class="title">数字电源双闭环控制全解：电压外环 + 电流内环、Type II&#x2F;III 零极点补偿与前馈解耦（附 C 语言 ISR 实战）</div></div></a></div><div><a href="/2026/11/30/digital-power-sogi-pll/" title="单相锁相环 SOGI-PLL 原理与 C 语言离散化：为什么电网畸变时过零检测会彻底失效？"><img class="cover" src="/2026/11/30/digital-power-sogi-pll/fig4_pll_sim_comparison.png" alt="cover"><div class="content is-center"><div class="date"><i class="far fa-calendar-alt fa-fw"></i> 2026-11-30</div><div class="title">单相锁相环 SOGI-PLL 原理与 C 语言离散化：为什么电网畸变时过零检测会彻底失效？</div></div></a></div><div><a href="/2026/12/06/digital-power-llc-resonant-converter/" title="数字电源 LLC 谐振变换器实战：FHA 基波分析、增益曲线调参与 ZVS 软开关条件"><img class="cover" src="/2026/12/06/digital-power-llc-resonant-converter/gif1_llc_gain_curve.gif" alt="cover"><div class="content is-center"><div class="date"><i class="far fa-calendar-alt fa-fw"></i> 2026-12-06</div><div class="title">数字电源 LLC 谐振变换器实战：FHA 基波分析、增益曲线调参与 ZVS 软开关条件</div></div></a></div><div><a href="/2026/12/07/digital-power-totem-pole-pfc/" title="数字图腾柱无桥 PFC 实战：砍掉整流桥、GaN 反向恢复与过零电流尖刺消除"><img class="cover" src="/2026/12/07/digital-power-totem-pole-pfc/gif1_zero_cross_spike_fix.gif" alt="cover"><div class="content is-center"><div class="date"><i class="far fa-calendar-alt fa-fw"></i> 2026-12-07</div><div class="title">数字图腾柱无桥 PFC 实战：砍掉整流桥、GaN 反向恢复与过零电流尖刺消除</div></div></a></div></div></div></div><div class="aside-content" id="aside-content"><div class="card-widget card-info"><div class="is-center"><div class="avatar-img"><img src="/img/me.png" onerror="this.onerror=null;this.src='/img/friend_404.gif'" alt="avatar"/></div><div class="author-info__name">林俊杰</div><div class="author-info__description">carpe diem</div></div><div class="card-info-data site-data is-center"><a href="/archives/"><div class="headline">文章</div><div class="length-num">22</div></a><a href="/tags/"><div class="headline">标签</div><div class="length-num">65</div></a><a href="/categories/"><div class="headline">分类</div><div class="length-num">6</div></a></div><a id="card-info-btn" target="_blank" rel="noopener" href="https://github.com/ljj897"><i class="fab fa-github"></i><span>Follow Me</span></a><div class="card-info-social-icons is-center"><a class="social-icon" href="https://github.com/" target="_blank" title="Github"><i class="fab fa-github"></i></a><a class="social-icon" href="https://blog.csdn.net/" target="_blank" title="CSDN"><i class="fa fa-book-open"></i></a><a class="social-icon" href="mailto:1543388061@qq.com" target="_blank" title="Email"><i class="fas fa-envelope-open-text"></i></a></div></div><div class="card-widget card-announcement"><div class="item-headline"><i class="fas fa-bullhorn fa-shake"></i><span>公告</span></div><div class="announcement_content">This is my Blog</div></div><div class="sticky_layout"><div class="card-widget" id="card-toc"><div class="item-headline"><i class="fas fa-stream"></i><span>目录</span><span class="toc-percentage"></span></div><div class="toc-content"><ol class="toc"><li class="toc-item toc-level-2"><a class="toc-link" href="#%E4%B8%80%E3%80%81%E4%B8%BA%E4%BB%80%E4%B9%88%E4%BB%BF%E7%9C%9F%E7%A8%B3%E5%A6%82%E6%B3%B0%E5%B1%B1%EF%BC%8C%E4%B8%80%E4%B8%8A%E6%9D%BF%E5%AD%90%E5%B0%B1%E5%95%B8%E5%8F%AB%EF%BC%9F"><span class="toc-number">1.</span> <span class="toc-text">一、为什么仿真稳如泰山，一上板子就啸叫？</span></a><ol class="toc-child"><li class="toc-item toc-level-3"><a class="toc-link" href="#%E5%8A%A8%E5%9B%BE%E4%B8%8E%E9%87%8F%E5%8C%96%E5%AF%B9%E6%AF%94%EF%BC%9A%E5%BB%B6%E8%BF%9F%E5%88%B0%E5%BA%95%E5%90%83%E6%8E%89%E4%BA%86%E5%A4%9A%E5%B0%91%E7%9B%B8%E4%BD%8D%EF%BC%9F"><span class="toc-number">1.1.</span> <span class="toc-text">动图与量化对比：延迟到底吃掉了多少相位？</span></a></li></ol></li><li class="toc-item toc-level-2"><a class="toc-link" href="#%E4%BA%8C%E3%80%81S-%E5%9F%9F-%E2%86%92-Z-%E5%9F%9F%E7%A6%BB%E6%95%A3%E5%8C%96%EF%BC%9A%E6%AC%A7%E6%8B%89%E6%B3%95%E3%80%81Tustin-%E4%B8%8E%E9%A2%91%E7%8E%87%E9%A2%84%E7%95%B8%E5%8F%98"><span class="toc-number">2.</span> <span class="toc-text">二、S 域 → Z 域离散化：欧拉法、Tustin 与频率预畸变</span></a></li><li class="toc-item toc-level-2"><a class="toc-link" href="#%E4%B8%89%E3%80%81%E4%BB%8E%E4%BC%A0%E9%80%92%E5%87%BD%E6%95%B0%E5%88%B0-MCU-%E4%BB%A3%E7%A0%81%EF%BC%9A3P3Z-%E5%B7%AE%E5%88%86%E6%96%B9%E7%A8%8B%E4%B8%8E-C2000-%E5%AE%9E%E7%8E%B0"><span class="toc-number">3.</span> <span class="toc-text">三、从传递函数到 MCU 代码：3P3Z 差分方程与 C2000 实现</span></a><ol class="toc-child"><li class="toc-item toc-level-3"><a class="toc-link" href="#C2000-STM32G4-%E5%B7%A5%E7%A8%8B%E7%BA%A7-3P3Z-%E5%AE%9E%E7%8E%B0%EF%BC%88%E5%90%AB%E6%8A%97%E9%A5%B1%E5%92%8C%E9%99%90%E5%B9%85%EF%BC%89"><span class="toc-number">3.1.</span> <span class="toc-text">C2000 &#x2F; STM32G4 工程级 3P3Z 实现（含抗饱和限幅）</span></a></li></ol></li><li class="toc-item toc-level-2"><a class="toc-link" href="#%E5%9B%9B%E3%80%81%E4%B8%8A%E6%9D%BF%E5%AE%9E%E6%B5%8B%E9%AA%8C%E8%AF%81%EF%BC%9A%E8%BD%AF%E4%BB%B6-FRA-%E6%89%AB%E9%A2%91%E6%98%AF%E6%80%8E%E4%B9%88%E5%81%9A%E7%9A%84%EF%BC%9F"><span class="toc-number">4.</span> <span class="toc-text">四、上板实测验证：软件 FRA 扫频是怎么做的？</span></a></li><li class="toc-item toc-level-2"><a class="toc-link" href="#%E4%BA%94%E3%80%81%E5%B7%A5%E7%A8%8B%E9%80%89%E5%9E%8B%E4%B8%8E%E6%95%B4%E5%AE%9A-Checklist"><span class="toc-number">5.</span> <span class="toc-text">五、工程选型与整定 Checklist</span></a></li><li class="toc-item toc-level-2"><a class="toc-link" href="#%E5%8F%82%E8%80%83%E8%B5%84%E6%96%99"><span class="toc-number">6.</span> <span class="toc-text">参考资料</span></a></li></ol></div></div><div class="card-widget card-recent-post"><div class="item-headline"><i class="fas fa-history"></i><span>最新文章</span></div><div class="aside-list"><div class="aside-list-item"><a class="thumbnail" href="/2026/12/19/digital-power-s-to-z-discretization-bode/" title="数字电源环路离散化与 Bode 图整定实战：从 S 域 Type-III 到 Z 域 3P3Z 差分方程"><img src="/2026/12/19/digital-power-s-to-z-discretization-bode/gif1_s_to_z_delay_stability.gif" onerror="this.onerror=null;this.src='/img/404.jpg'" alt="数字电源环路离散化与 Bode 图整定实战：从 S 域 Type-III 到 Z 域 3P3Z 差分方程"/></a><div class="content"><a class="title" href="/2026/12/19/digital-power-s-to-z-discretization-bode/" title="数字电源环路离散化与 Bode 图整定实战：从 S 域 Type-III 到 Z 域 3P3Z 差分方程">数字电源环路离散化与 Bode 图整定实战：从 S 域 Type-III 到 Z 域 3P3Z 差分方程</a><time datetime="2026-12-19T12:10:00.000Z" title="发表于 2026-12-19 20:10:00">2026-12-19</time></div></div><div class="aside-list-item"><a class="thumbnail" href="/2026/12/12/digital-power-dab-phase-shift-control/" title="双向隔离 DC-DC 核心：DAB 双有源桥移相控制、回流功率优化与 ZVS 软开关实战"><img src="/2026/12/12/digital-power-dab-phase-shift-control/gif1_dab_sps_vs_eps.gif" onerror="this.onerror=null;this.src='/img/404.jpg'" alt="双向隔离 DC-DC 核心：DAB 双有源桥移相控制、回流功率优化与 ZVS 软开关实战"/></a><div class="content"><a class="title" href="/2026/12/12/digital-power-dab-phase-shift-control/" title="双向隔离 DC-DC 核心：DAB 双有源桥移相控制、回流功率优化与 ZVS 软开关实战">双向隔离 DC-DC 核心：DAB 双有源桥移相控制、回流功率优化与 ZVS 软开关实战</a><time datetime="2026-12-12T11:45:00.000Z" title="发表于 2026-12-12 19:45:00">2026-12-12</time></div></div><div class="aside-list-item"><a class="thumbnail" href="/2026/12/08/power-emi-emc-conducted-radiated-design/" title="电源 EMI/EMC 整改实战：共模差模分离、LISN 频谱定位与滤波器/PCB 降噪设计"><img src="/2026/12/08/power-emi-emc-conducted-radiated-design/gif1_cm_dm_noise_paths.gif" onerror="this.onerror=null;this.src='/img/404.jpg'" alt="电源 EMI/EMC 整改实战：共模差模分离、LISN 频谱定位与滤波器/PCB 降噪设计"/></a><div class="content"><a class="title" href="/2026/12/08/power-emi-emc-conducted-radiated-design/" title="电源 EMI/EMC 整改实战：共模差模分离、LISN 频谱定位与滤波器/PCB 降噪设计">电源 EMI/EMC 整改实战：共模差模分离、LISN 频谱定位与滤波器/PCB 降噪设计</a><time datetime="2026-12-08T14:25:00.000Z" title="发表于 2026-12-08 22:25:00">2026-12-08</time></div></div><div class="aside-list-item"><a class="thumbnail" href="/2026/12/07/digital-power-totem-pole-pfc/" title="数字图腾柱无桥 PFC 实战：砍掉整流桥、GaN 反向恢复与过零电流尖刺消除"><img src="/2026/12/07/digital-power-totem-pole-pfc/gif1_zero_cross_spike_fix.gif" onerror="this.onerror=null;this.src='/img/404.jpg'" alt="数字图腾柱无桥 PFC 实战：砍掉整流桥、GaN 反向恢复与过零电流尖刺消除"/></a><div class="content"><a class="title" href="/2026/12/07/digital-power-totem-pole-pfc/" title="数字图腾柱无桥 PFC 实战：砍掉整流桥、GaN 反向恢复与过零电流尖刺消除">数字图腾柱无桥 PFC 实战：砍掉整流桥、GaN 反向恢复与过零电流尖刺消除</a><time datetime="2026-12-07T14:55:00.000Z" title="发表于 2026-12-07 22:55:00">2026-12-07</time></div></div><div class="aside-list-item"><a class="thumbnail" href="/2026/12/06/digital-power-llc-resonant-converter/" title="数字电源 LLC 谐振变换器实战：FHA 基波分析、增益曲线调参与 ZVS 软开关条件"><img src="/2026/12/06/digital-power-llc-resonant-converter/gif1_llc_gain_curve.gif" onerror="this.onerror=null;this.src='/img/404.jpg'" alt="数字电源 LLC 谐振变换器实战：FHA 基波分析、增益曲线调参与 ZVS 软开关条件"/></a><div class="content"><a class="title" href="/2026/12/06/digital-power-llc-resonant-converter/" title="数字电源 LLC 谐振变换器实战：FHA 基波分析、增益曲线调参与 ZVS 软开关条件">数字电源 LLC 谐振变换器实战：FHA 基波分析、增益曲线调参与 ZVS 软开关条件</a><time datetime="2026-12-06T11:20:00.000Z" title="发表于 2026-12-06 19:20:00">2026-12-06</time></div></div></div></div></div></div></main><footer id="footer" style="background-image: url('/img/bg.jpg')"><div id="footer-wrap"><div class="copyright">&copy;2020 - 2026 By 林俊杰</div><div class="footer_custom_text"><p><a style="margin-inline:5px" target="_blank" href="https://hexo.io/"><img src="https://img.shields.io/badge/Frame-Hexo-blue?style=flat&logo=hexo" title="博客框架为 Hexo" alt="HEXO"></a><a style="margin-inline:5px" target="_blank" href="https://butterfly.js.org/"><img src="https://img.shields.io/badge/Theme-Butterfly-6513df?style=flat&logo=bitdefender" title="主题采用 Butterfly" alt="Butterfly"></a><a style="margin-inline:5px" target="_blank" href="https://www.jsdelivr.com/"><img src="https://img.shields.io/badge/CDN-jsDelivr-orange?style=flat&logo=jsDelivr" title="本站使用 Jsdelivr 为静态资源提供CDN加速" alt="Jsdelivr"></a><a style="margin-inline:5px" target="_blank" href="https://github.com/"><img src="https://img.shields.io/badge/Source-Github-d021d6?style=flat&logo=GitHub" title="本站项目由 GitHub 托管" alt="GitHub"></a><a style="margin-inline:5px" target="_blank" href="http://creativecommons.org/licenses/by-nc-sa/4.0/"><img src="https://img.shields.io/badge/Copyright-BY--NC--SA%204.0-d42328?style=flat&logo=Claris" alt="img" title="本站采用知识共享署名-非商业性使用-相同方式共享4.0国际许可协议进行许可"></a></p></div></div></footer></div><div id="rightside"><div id="rightside-config-hide"><button id="readmode" type="button" title="阅读模式"><i class="fas fa-book-open"></i></button><button id="darkmode" type="button" title="浅色和深色模式转换"><i class="fas fa-adjust"></i></button><button id="hide-aside-btn" type="button" title="单栏和双栏切换"><i class="fas fa-arrows-alt-h"></i></button></div><div id="rightside-config-show"><button id="rightside-config" type="button" title="设置"><i class="fas fa-cog fa-spin"></i></button><button class="close" id="mobile-toc-button" type="button" title="目录"><i class="fas fa-list-ul"></i></button><button id="go-up" type="button" title="回到顶部"><span class="scroll-percent"></span><i class="fas fa-arrow-up"></i></button></div></div><div><script src="/js/utils.js?v=4.13.0"></script><script src="/js/main.js?v=4.13.0"></script><script src="https://cdn.jsdelivr.net/npm/@fancyapps/ui@5.0.33/dist/fancybox/fancybox.umd.min.js"></script><div class="js-pjax"><script>if (!window.MathJax) {
+  window.MathJax = {
+    tex: {
+      inlineMath: [['$', '$'], ['\\(', '\\)']],
+      tags: 'ams'
+    },
+    chtml: {
+      scale: 1.1
+    },
+    options: {
+      renderActions: {
+        findScript: [10, doc => {
+          for (const node of document.querySelectorAll('script[type^="math/tex"]')) {
+            const display = !!node.type.match(/; *mode=display/)
+            const math = new doc.options.MathItem(node.textContent, doc.inputJax[0], display)
+            const text = document.createTextNode('')
+            node.parentNode.replaceChild(text, node)
+            math.start = {node: text, delim: '', n: 0}
+            math.end = {node: text, delim: '', n: 0}
+            doc.math.push(math)
+          }
+        }, '']
+      }
+    }
+  }
+  
+  const script = document.createElement('script')
+  script.src = '/js/tex-svg.min.js'
+  script.id = 'MathJax-script'
+  script.async = true
+  document.head.appendChild(script)
+} else {
+  MathJax.startup.document.state(0)
+  MathJax.texReset()
+  MathJax.typesetPromise()
+}</script></div><div class="aplayer no-destroy" data-id="10051718332" data-server="netease" data-type="playlist" data-order="list" data-fixed="true" data-preload="auto" data-autoplay="false" data-mutex="true"></div><script id="canvas_nest" defer="defer" color="0,0,255" opacity="0.7" zIndex="-1" count="99" mobile="false" src="https://cdn.jsdelivr.net/npm/butterfly-extsrc@1.1.3/dist/canvas-nest.min.js"></script><script src="https://cdn.jsdelivr.net/npm/butterfly-extsrc@1.1.3/dist/activate-power-mode.min.js"></script><script>POWERMODE.colorful = true;
+POWERMODE.shake = true;
+POWERMODE.mobile = true;
+document.body.addEventListener('input', POWERMODE);
+</script><link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/aplayer@1.10.1/dist/APlayer.min.css" media="print" onload="this.media='all'"><script src="https://cdn.jsdelivr.net/npm/aplayer@1.10.1/dist/APlayer.min.js"></script><script src="https://cdn.jsdelivr.net/npm/butterfly-extsrc@1.1.3/metingjs/dist/Meting.min.js"></script><script async data-pjax src="//busuanzi.ibruce.info/busuanzi/2.3/busuanzi.pure.mini.js"></script><div id="local-search"><div class="search-dialog"><nav class="search-nav"><span class="search-dialog-title">搜索</span><span id="loading-status"></span><button class="search-close-button"><i class="fas fa-times"></i></button></nav><div class="is-center" id="loading-database"><i class="fas fa-spinner fa-pulse"></i><span>  数据库加载中</span></div><div class="search-wrap"><div id="local-search-input"><div class="local-search-box"><input class="local-search-box--input" placeholder="搜索文章" type="text"/></div></div><hr/><div id="local-search-results"></div><div id="local-search-stats-wrap"></div></div></div><div id="search-mask"></div><script src="/js/search/local-search.js?v=4.13.0"></script></div></div></body></html>
