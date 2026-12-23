@@ -4,6 +4,41 @@
   
     
     <entry>
+      <title>三相并网与储能 PCS 核心控制：dq 旋转坐标系解耦、VSG 虚拟同步机与离并网无缝切换</title>
+      <link href="/2026/12/23/three-phase-pcs-dq-vsg-grid-switching/"/>
+      <url>/2026/12/23/three-phase-pcs-dq-vsg-grid-switching/</url>
+      
+        <content type="html"><![CDATA[<p>在上一期 <a href="https://ljj897.github.io/2026/12/20/pv-inverter-principles-step-by-step/">光伏逆变器原理从零到精通</a> 中，我们拆解了单相系统的 $V_{\text{dc}}$ 外环 + PR 电流内环。但在工商业储能变流器（PCS）、大功率并网逆变器等<strong>三相系统</strong>中，工程界几乎清一色采用 <strong><code>dq</code> 同步旋转坐标系控制</strong>，并在构网型储能中引入 <strong>VSG（虚拟同步发电机）</strong> 与 <strong>离并网无缝切换</strong>。</p><p>今天直接从工程实战视角，把三相 PCS 的三大核心控制模块——**<code>dq</code> 交叉解耦<strong>、</strong>VSG 虚拟惯量<strong>与</strong>离并网无缝切换**——从物理直觉到 C 语言代码一次讲透。</p><hr><h2 id="一、为什么三相系统爱用-dq-变换？（动图直觉-交叉解耦）"><a href="#一、为什么三相系统爱用-dq-变换？（动图直觉-交叉解耦）" class="headerlink" title="一、为什么三相系统爱用 dq 变换？（动图直觉 + 交叉解耦）"></a>一、为什么三相系统爱用 <code>dq</code> 变换？（动图直觉 + 交叉解耦）</h2><p>在三相静止坐标系（$abc$）中，电流 $i_a, i_b, i_c$ 是随时间高速旋转的 $50\text{ Hz}$ 正弦波。如果直接用 PI 控制器去追正弦波，存在天然的幅值与相位静差。</p><p><strong>Park 变换（$abc \to \alpha\beta \to dq$）的物理本质极其优雅</strong>：既然三相合成电流矢量在空间以角速度 $\omega$ 匀速旋转，那我们干脆让观测坐标系（$d\text{-}q$ 轴）也以<strong>完全相同的角速度 $\omega$</strong> 跟着一起转！只要“追上”了这个旋转矢量，在 $d\text{-}q$ 坐标系眼里，三相正弦交流电瞬间就定格成了<strong>两条恒定直流量</strong> $I_d$（有功分量）与 $I_q$（无功分量）：</p><p><img src="/2026/12/23/three-phase-pcs-dq-vsg-grid-switching/gif1_abc_to_dq_rotation.gif" alt="Clarke 与 Park 变换动态物理过程"></p><h3 id="为什么必须加-mp-omega-L-I-q-d-交叉解耦项？"><a href="#为什么必须加-mp-omega-L-I-q-d-交叉解耦项？" class="headerlink" title="为什么必须加 $\mp \omega L I_{q&#x2F;d}$ 交叉解耦项？"></a>为什么必须加 $\mp \omega L I_{q&#x2F;d}$ 交叉解耦项？</h3><p>把三相并网电感方程 $L\frac{d\mathbf{i}<em>{abc}}{dt} &#x3D; \mathbf{v}</em>{\text{inv}} - \mathbf{e}_{\text{grid}}$ 经过 Park 变换搬到旋转坐标系后，导数项会多出一个旋转引起的交叉耦合项 $\omega L$：<br>$$\begin{cases}<br>L \frac{dI_d}{dt} &#x3D; V_d - E_d + \omega L I_q \<br>L \frac{dI_q}{dt} &#x3D; V_q - E_q - \omega L I_d<br>\end{cases}$$</p><p>如果不做解耦，调节有功 $I_d$ 时无功 $I_q$ 会跟着剧烈波动！工程标准做法是在 PI 控制器输出后**精确抵消交叉项并叠加电网电压前馈 $E_d, E_q$**：</p><p><img src="/2026/12/23/three-phase-pcs-dq-vsg-grid-switching/fig1_dq_decoupling_control.png" alt="三相 PCS dq 电流内环交叉解耦控制框图"></p><h3 id="C2000-STM32-dq-解耦电流内环核心代码"><a href="#C2000-STM32-dq-解耦电流内环核心代码" class="headerlink" title="C2000 &#x2F; STM32 dq 解耦电流内环核心代码"></a>C2000 &#x2F; STM32 <code>dq</code> 解耦电流内环核心代码</h3><figure class="highlight c"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br><span class="line">20</span><br><span class="line">21</span><br><span class="line">22</span><br><span class="line">23</span><br><span class="line">24</span><br><span class="line">25</span><br><span class="line">26</span><br><span class="line">27</span><br><span class="line">28</span><br><span class="line">29</span><br><span class="line">30</span><br><span class="line">31</span><br><span class="line">32</span><br><span class="line">33</span><br><span class="line">34</span><br><span class="line">35</span><br><span class="line">36</span><br><span class="line">37</span><br><span class="line">38</span><br></pre></td><td class="code"><pre><span class="line"><span class="keyword">typedef</span> <span class="class"><span class="keyword">struct</span> &#123;</span></span><br><span class="line">    <span class="type">float</span> kp, ki;</span><br><span class="line">    <span class="type">float</span> int_d, int_q;</span><br><span class="line">    <span class="type">float</span> omega_L;        <span class="comment">// 2 * PI * 50 * L_total</span></span><br><span class="line">    <span class="type">float</span> v_max;          <span class="comment">// 空间矢量圆内切圆限幅 Vdc / sqrt(3)</span></span><br><span class="line">&#125; DQ_Current_Ctrl_t;</span><br><span class="line"></span><br><span class="line"><span class="type">void</span> <span class="title function_">Run_DQ_Current_Loop</span><span class="params">(DQ_Current_Ctrl_t *c,</span></span><br><span class="line"><span class="params">                         <span class="type">float</span> id_ref, <span class="type">float</span> iq_ref,</span></span><br><span class="line"><span class="params">                         <span class="type">float</span> id, <span class="type">float</span> iq,</span></span><br><span class="line"><span class="params">                         <span class="type">float</span> ed, <span class="type">float</span> eq, <span class="type">float</span> Ts,</span></span><br><span class="line"><span class="params">                         <span class="type">float</span> *vd_out, <span class="type">float</span> *vq_out)</span></span><br><span class="line">&#123;</span><br><span class="line">    <span class="type">float</span> err_d = id_ref - id;</span><br><span class="line">    <span class="type">float</span> err_q = iq_ref - iq;</span><br><span class="line"></span><br><span class="line">    <span class="comment">// 1. PI 积分项（带限幅防饱和）</span></span><br><span class="line">    c-&gt;int_d += c-&gt;ki * Ts * err_d;</span><br><span class="line">    c-&gt;int_q += c-&gt;ki * Ts * err_q;</span><br><span class="line"></span><br><span class="line">    <span class="type">float</span> pi_d = c-&gt;kp * err_d + c-&gt;int_d;</span><br><span class="line">    <span class="type">float</span> pi_q = c-&gt;kp * err_q + c-&gt;int_q;</span><br><span class="line"></span><br><span class="line">    <span class="comment">// 2. 电网电压前馈 + 交叉耦合抵消 (-/+ omega*L)</span></span><br><span class="line">    <span class="type">float</span> vd = pi_d + ed - c-&gt;omega_L * iq;</span><br><span class="line">    <span class="type">float</span> vq = pi_q + eq + c-&gt;omega_L * id;</span><br><span class="line"></span><br><span class="line">    <span class="comment">// 3. SVPWM 线性调制区圆限幅，防止过调制畸变</span></span><br><span class="line">    <span class="type">float</span> v_mag = sqrtf(vd * vd + vq * vq);</span><br><span class="line">    <span class="keyword">if</span> (v_mag &gt; c-&gt;v_max &amp;&amp; v_mag &gt; <span class="number">1e-6</span>f) &#123;</span><br><span class="line">        <span class="type">float</span> scale = c-&gt;v_max / v_mag;</span><br><span class="line">        vd *= scale;</span><br><span class="line">        vq *= scale;</span><br><span class="line">    &#125;</span><br><span class="line"></span><br><span class="line">    *vd_out = vd;</span><br><span class="line">    *vq_out = vq;</span><br><span class="line">&#125;</span><br></pre></td></tr></table></figure><hr><h2 id="二、从-PQ-电流源到-VSG-虚拟同步机：为什么储能需要“假装自己是个大转子”？"><a href="#二、从-PQ-电流源到-VSG-虚拟同步机：为什么储能需要“假装自己是个大转子”？" class="headerlink" title="二、从 PQ 电流源到 VSG 虚拟同步机：为什么储能需要“假装自己是个大转子”？"></a>二、从 PQ 电流源到 VSG 虚拟同步机：为什么储能需要“假装自己是个大转子”？</h2><p>传统并网逆变器工作在 <strong>PQ 模式（跟网型，Grid-Following）</strong>：靠 PLL 死死锁住电网相位，电网让发多少 $I_d, I_q$ 就发多少。但随着新能源渗透率提高，电网里全是“没有转动惯量的逆变器”，一旦遇到大负荷投切，电网频率变化率（RoCoF）会瞬间飙升甚至崩溃。</p><p><strong>VSG（Virtual Synchronous Generator，虚拟同步发电机，构网型 Grid-Forming）</strong> 的核心思想是：在固件里写一段<strong>模拟传统火电&#x2F;水电同步机转子运动方程</strong>的算法，让储能 PCS 拥有虚拟转动惯量 $J$ 与阻尼系数 $D$：</p><p>$$J \frac{d\omega}{dt} &#x3D; \frac{P_{\text{ref}} - P_{\text{out}}}{\omega_0} - D (\omega - \omega_0) - K_f (\omega - \omega_0)$$</p><p><img src="/2026/12/23/three-phase-pcs-dq-vsg-grid-switching/fig2_vsg_virtual_inertia.png" alt="传统 PQ 控制与 VSG 虚拟同步机频率/有功响应对比"></p><p>从上图突加负载对比可以看到明显差异：</p><ol><li><strong>传统 PQ 控制（红色虚线）</strong>：完全不参与调频，输出功率纹丝不动（$50\text{ kW}$），系统频率直线下跌；</li><li><strong>VSG 控制（绿色&#x2F;蓝色实线）</strong>：在负荷冲击瞬间，依靠虚拟惯量 $J$ 自动释放“虚拟转子动能”顶住有功缺口，大幅压低频率跌落速率（RoCoF），并通过下垂&#x2F;阻尼系数 $D$ 参与一次调频。</li></ol><h3 id="VSG-转子方程离散化-C-实现（直接替代-PLL-生成相角-theta-）"><a href="#VSG-转子方程离散化-C-实现（直接替代-PLL-生成相角-theta-）" class="headerlink" title="VSG 转子方程离散化 C 实现（直接替代 PLL 生成相角 $\theta$）"></a>VSG 转子方程离散化 C 实现（直接替代 PLL 生成相角 $\theta$）</h3><figure class="highlight c"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br><span class="line">20</span><br><span class="line">21</span><br><span class="line">22</span><br><span class="line">23</span><br></pre></td><td class="code"><pre><span class="line"><span class="keyword">typedef</span> <span class="class"><span class="keyword">struct</span> &#123;</span></span><br><span class="line">    <span class="type">float</span> J;              <span class="comment">// 虚拟转动惯量 (kg·m^2 等效)</span></span><br><span class="line">    <span class="type">float</span> D;              <span class="comment">// 阻尼与一次调频系数</span></span><br><span class="line">    <span class="type">float</span> omega_0;        <span class="comment">// 额定角频率 2*PI*50</span></span><br><span class="line">    <span class="type">float</span> omega;          <span class="comment">// 当前虚拟角频率</span></span><br><span class="line">    <span class="type">float</span> theta;          <span class="comment">// 输出虚拟电角度 [0, 2*PI)</span></span><br><span class="line">&#125; VSG_Core_t;</span><br><span class="line"></span><br><span class="line"><span class="type">float</span> <span class="title function_">Run_VSG_Swing_Equation</span><span class="params">(VSG_Core_t *v, <span class="type">float</span> p_ref, <span class="type">float</span> p_meas, <span class="type">float</span> Ts)</span></span><br><span class="line">&#123;</span><br><span class="line">    <span class="comment">// 1. 计算虚拟转矩不平衡量与阻尼项</span></span><br><span class="line">    <span class="type">float</span> d_omega = v-&gt;omega - v-&gt;omega_0;</span><br><span class="line">    <span class="type">float</span> p_mech_elec = (p_ref - p_meas) / v-&gt;omega_0;</span><br><span class="line">    <span class="type">float</span> accel = (p_mech_elec - v-&gt;D * d_omega) / v-&gt;J;</span><br><span class="line"></span><br><span class="line">    <span class="comment">// 2. 前向欧拉积分更新虚拟角频率与电角度</span></span><br><span class="line">    v-&gt;omega += accel * Ts;</span><br><span class="line">    v-&gt;theta += v-&gt;omega * Ts;</span><br><span class="line">    <span class="keyword">if</span> (v-&gt;theta &gt;= <span class="number">6.2831853f</span>) v-&gt;theta -= <span class="number">6.2831853f</span>;</span><br><span class="line">    <span class="keyword">if</span> (v-&gt;theta &lt; <span class="number">0.0f</span>)        v-&gt;theta += <span class="number">6.2831853f</span>;</span><br><span class="line"></span><br><span class="line">    <span class="keyword">return</span> v-&gt;theta; <span class="comment">// 直接送入 Park/反Park 与 SVPWM</span></span><br><span class="line">&#125;</span><br></pre></td></tr></table></figure><p><em>(注：无功环通常配合 $Q\text{-}V$ 下垂方程 $E^</em> &#x3D; E_0 + K_q (Q_{\text{ref}} - Q_{\text{meas}})$ 调节虚拟内电势幅值，从而独立控制无功与端电压。)*</p><hr><h2 id="三、工商业储能痛点：并网-↔-离网-5-text-ms-无缝切换怎么做？"><a href="#三、工商业储能痛点：并网-↔-离网-5-text-ms-无缝切换怎么做？" class="headerlink" title="三、工商业储能痛点：并网 ↔ 离网 $&lt; 5\text{ ms}$ 无缝切换怎么做？"></a>三、工商业储能痛点：并网 ↔ 离网 $&lt; 5\text{ ms}$ 无缝切换怎么做？</h2><p>在医院、数据中心或微电网光储项目中，电网停电时 PCS 必须在几毫秒内从<strong>并网电流源（PQ）</strong>切换为<strong>离网电压源（VF）</strong>保住本地重要负荷不断电；电网恢复后再平滑合闸回并网。</p><p><img src="/2026/12/23/three-phase-pcs-dq-vsg-grid-switching/fig3_seamless_grid_transfer.png" alt="离并网无缝切换状态机与本地负荷电压瞬态对比"></p><p>如果采用先封波停机、等硬件接触器断开后再重新软启动的“硬切换”，本地电压会掉电跌落 $&gt; 50%$（如上图红色虚线），服务器或精密设备直接重启！要实现 $&lt; 5\text{ ms}$ 无缝切换，固件必须满足三条铁律：</p><ol><li><strong>硬件采用晶闸管静态开关（STS）</strong>：传统机械接触器分断时间长达 $20\sim 40\text{ ms}$，必须使用可控硅 <code>STS</code> 在电流过零或强制换流下于 $2\sim 5\text{ ms}$ 内切断电网连接。</li><li><strong>双模式共用同一个 $dq$ 电流内环（状态继承不复位）</strong>：<ul><li>并网态：外环（PQ 或 Vdc）给出电流指令 $I_{d,\text{ref}}, I_{q,\text{ref}}$；</li><li>切离网瞬间：<strong>绝对不要清零电流内环积分器 <code>int_d, int_q</code><strong>，而是立刻把外环切换为</strong>离网交流电压环（VF）</strong>，同时把切换前一瞬间的并网电流值赋给电压外环积分器初值（Bumpless Transfer 无扰切换），这样切换瞬间电感电流几乎零冲击！</li></ul></li><li><strong>离网 → 并网的“预同步（Pre-Synchronization）”</strong>：<ul><li>电网恢复后不能直接强行闭合 <code>STS</code>，否则两路电压存在相位差 $\Delta \theta$ 会引发巨大环流炸管！</li><li>必须进入预同步状态：用锁相环持续追踪电网角度 $\theta_{\text{grid}}$ 与幅值 $V_{\text{grid}}$，微调离网电压参考使 $|\Delta \theta| &lt; 2^\circ$、$|\Delta V| &lt; 3%$ 持续几个工频周期后，再发合闸脉冲闭合 <code>STS</code>，随后切回并网模式。</li></ul></li></ol><hr><h2 id="总结与系列前作联动"><a href="#总结与系列前作联动" class="headerlink" title="总结与系列前作联动"></a>总结与系列前作联动</h2><p>到这里，三相并网与储能 PCS 的控制核心就全部打通了：</p><ol><li><strong><code>dq</code> 解耦</strong>：用旋转坐标系把交流变直流，靠 $\mp\omega L$ 抵消耦合后直接套用成熟 PI；</li><li><strong>VSG 虚拟同步</strong>：通过转子运动方程赋予逆变器“惯量与阻尼”，从被动跟网升级为主动构网；</li><li><strong>无缝切换</strong>：靠 <code>STS</code> 静态开关 + 共用电流内环状态继承 + 预同步闭环，实现不断电保供。</li></ol><p>相关前置基础回顾：</p><ul><li><a href="https://ljj897.github.io/2026/12/04/digital-power-svpwm-complete-guide/">SVPWM 空间矢量调制实战与死区补偿</a></li><li><a href="https://ljj897.github.io/2026/12/20/pv-inverter-principles-step-by-step/">光伏逆变器原理从零到精通：MPPT、两级式架构与 LCL 有源阻尼</a></li><li><a href="https://ljj897.github.io/2026/12/19/digital-power-s-to-z-discretization-bode/">数字电源环路离散化与 Bode 图整定实战：S 域 → Z 域 3P3Z</a></li></ul>]]></content>
+      
+      
+      <categories>
+          
+          <category> 硬件与电力电子 </category>
+          
+      </categories>
+      
+      
+        <tags>
+            
+            <tag> 储能PCS </tag>
+            
+            <tag> C2000 </tag>
+            
+            <tag> 三相并网 </tag>
+            
+            <tag> dq解耦 </tag>
+            
+            <tag> VSG虚拟同步机 </tag>
+            
+            <tag> 离并网切换 </tag>
+            
+        </tags>
+      
+    </entry>
+    
+    
+    
+    <entry>
       <title>光伏逆变器原理从零到精通：从光伏电池特性、MPPT、两级式架构到 LCL 有源阻尼与并网</title>
       <link href="/2026/12/20/pv-inverter-principles-step-by-step/"/>
       <url>/2026/12/20/pv-inverter-principles-step-by-step/</url>
@@ -164,13 +199,13 @@
             
             <tag> 开关电源 </tag>
             
-            <tag> 双闭环控制 </tag>
-            
             <tag> 图腾柱PFC </tag>
             
             <tag> GaN </tag>
             
             <tag> 过零畸变 </tag>
+            
+            <tag> 双闭环控制 </tag>
             
         </tags>
       
@@ -265,9 +300,9 @@
             
             <tag> 数字电源 </tag>
             
-            <tag> SiC </tag>
-            
             <tag> GaN </tag>
+            
+            <tag> SiC </tag>
             
             <tag> 门极驱动 </tag>
             
@@ -376,6 +411,8 @@
             
             <tag> LLC谐振 </tag>
             
+            <tag> 图腾柱PFC </tag>
+            
             <tag> 电源拓扑 </tag>
             
             <tag> Buck-Boost </tag>
@@ -383,8 +420,6 @@
             <tag> SEPIC </tag>
             
             <tag> 移相全桥 </tag>
-            
-            <tag> 图腾柱PFC </tag>
             
         </tags>
       
