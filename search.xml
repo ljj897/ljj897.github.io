@@ -4,6 +4,41 @@
   
     
     <entry>
+      <title>数字峰值电流模式控制 (PCMC) 与斜坡补偿实战：次谐波振荡机理与 C2000 CMPSS 硬件实现</title>
+      <link href="/2026/12/24/digital-power-pcmc-slope-compensation/"/>
+      <url>/2026/12/24/digital-power-pcmc-slope-compensation/</url>
+      
+        <content type="html"><![CDATA[<p>在高频 Buck、Boost 与移相全桥（PSFB）数字电源中，相比传统的<strong>电压模式控制（VMC）</strong>，工业界更偏爱<strong>峰值电流模式控制（PCMC, Peak Current Mode Control）</strong>。</p><p>但很多同学第一次在 <code>C2000</code> 或 <code>STM32G4</code> 上调通 PCMC 后，只要把输出电压往高调、或者输入电压跌落导致占空比 $D$ 跨过 $50%$，电感就会立刻发出刺耳的啸叫，示波器上电流波形出现“一大一小”交替跳动——这就是经典的<strong>次谐波振荡（Subharmonic Oscillation）</strong>。</p><p>今天把 PCMC 的硬件优势、次谐波振荡的几何推导、斜坡补偿公式以及 <code>C2000 CMPSS</code> 内部斜坡寄存器的工程配置一次讲透。</p><hr><h2 id="一、为什么高频电源偏爱-PCMC？（VMC-vs-PCMC）"><a href="#一、为什么高频电源偏爱-PCMC？（VMC-vs-PCMC）" class="headerlink" title="一、为什么高频电源偏爱 PCMC？（VMC vs PCMC）"></a>一、为什么高频电源偏爱 PCMC？（VMC vs PCMC）</h2><p>在 VMC 中，PWM 占空比由误差放大器输出直接与固定锯齿波比较得到，功率级 LC 滤波器是一个二阶欠阻尼系统，通常需要复杂的 Type-III（<code>3P3Z</code>）补偿器去抵消双极点谐振峰。</p><p>而 <strong>PCMC 把电感变成了一个受控电流源</strong>：外环电压控制器只需输出一个“电感峰值电流指令 $I_{\text{ref}}$”，内环直接用硬件模拟比较器实时监测电感（或开关管）电流，<strong>一旦电流爬升到 $I_{\text{ref}}$ 就立即关断 PWM</strong>：</p><p><img src="/2026/12/24/digital-power-pcmc-slope-compensation/fig1_pcmc_vs_vmc_architecture.png" alt="电压模式 VMC vs 峰值电流模式 PCMC 控制架构对比"></p><p>由此带来三大工程红利：</p><ol><li><strong>系统降阶，环路极易整定</strong>：电感被电流内环“接管”后，从控制视角看功率级从二阶 LC 降阶为一阶 RC，外环只需简单的 <code>PI / 2P2Z</code> 就能拿到很高的相位裕度；</li><li><strong>天然逐周期限流（CBC, Cycle-by-Cycle）</strong>：每个开关周期都在硬件层面把峰值电流死死卡在 DAC 上限以内，遇到输出短路时纳秒级关断，从物理上极大降低炸管概率；</li><li><strong>自带输入电压前馈</strong>：输入电压 $V_{\text{in}}$ 突然升高时，电感电流斜率 $m_1 &#x3D; \frac{V_{\text{in}} - V_{\text{out}}}{L}$ 同步变陡，比较器会提前翻转缩窄占空比，<strong>不等外环电压反应就已经把输入扰动消化掉了</strong>。</li></ol><hr><h2 id="二、为什么占空比-D-0-5-会啸叫？次谐波振荡动图与几何推导"><a href="#二、为什么占空比-D-0-5-会啸叫？次谐波振荡动图与几何推导" class="headerlink" title="二、为什么占空比 $D &gt; 0.5$ 会啸叫？次谐波振荡动图与几何推导"></a>二、为什么占空比 $D &gt; 0.5$ 会啸叫？次谐波振荡动图与几何推导</h2><p>既然 PCMC 这么强，为什么占空比一超过 $50%$ 就会出事？先看下面这张动态演化对比图：</p><p><img src="/2026/12/24/digital-power-pcmc-slope-compensation/gif1_pcmc_subharmonic_oscillation.gif" alt="占空比推高时无斜坡补偿 vs 有斜坡补偿的动态对比"></p><p>从动图可以直观看到：当 $D &lt; 0.5$ 时，初始电流扰动会在几个周期内自己衰减；<strong>一旦 $D$ 跨过 $0.5$，在恒定峰值阈值下，电流波形立刻分裂成周期为 $2 T_s$（频率 $f_s &#x2F; 2$）的大小波交替振荡！</strong></p><h3 id="30-秒看懂几何推导（为什么临界点刚好是-D-0-5-？）"><a href="#30-秒看懂几何推导（为什么临界点刚好是-D-0-5-？）" class="headerlink" title="30 秒看懂几何推导（为什么临界点刚好是 $D &#x3D; 0.5$？）"></a>30 秒看懂几何推导（为什么临界点刚好是 $D &#x3D; 0.5$？）</h3><p>设开关周期内电感电流上升斜率为 $m_1 &gt; 0$，关断期间下降斜率大小为 $m_2 &gt; 0$（稳态伏秒平衡有 $m_1 D &#x3D; m_2 (1 - D)$）。</p><p><img src="/2026/12/24/digital-power-pcmc-slope-compensation/fig2_slope_compensation_geometry.png" alt="次谐波振荡几何推导与无差拍斜坡补偿"></p><p>如左图所示，假设第 $k$ 个周期初存在一个微小电流扰动 $\Delta I_0$，由于峰值阈值 $I_{\text{cmd}}$ 是平的，电流提前到达阈值关断，关断时间变长，导致周期末的扰动 $\Delta I_1$ 与上升&#x2F;下降斜率之比直接挂钩：<br>$$\Delta I_1 &#x3D; -\frac{m_2}{m_1} \Delta I_0 &#x3D; -\frac{D}{1 - D} \Delta I_0$$</p><ul><li>当 $D &lt; 0.5$ 时，$\left|\frac{D}{1-D}\right| &lt; 1$，扰动呈负指数衰减，系统稳定；</li><li><strong>当 $D &gt; 0.5$ 时，$m_2 &gt; m_1$，$\left|\frac{D}{1-D}\right| &gt; 1$，扰动每个周期都会被反向放大！</strong></li></ul><h3 id="斜坡补偿（Slope-Compensation）的黄金公式"><a href="#斜坡补偿（Slope-Compensation）的黄金公式" class="headerlink" title="斜坡补偿（Slope Compensation）的黄金公式"></a>斜坡补偿（Slope Compensation）的黄金公式</h3><p>解法非常巧妙：<strong>不再用水平恒定的 $I_{\text{cmd}}$，而是从 $I_{\text{cmd}}$ 中减去一个斜率为 $m_c$ 的人工下降斜坡</strong>，即比较器阈值变为 $I_{\text{cmd}}(t) &#x3D; I_{\text{ref}} - m_c \cdot t$。</p><p>此时扰动传递系数变为：<br>$$\alpha &#x3D; \frac{\Delta I_1}{\Delta I_0} &#x3D; -\frac{m_2 - m_c}{m_1 + m_c}$$</p><ol><li>**稳定底线（$|\alpha| &lt; 1$）**：当 $D \to 1$（$m_1 \to 0$）时，要保证全占空比范围绝对稳定，必须满足：<br>$$m_c &gt; \frac{1}{2} m_2$$</li><li><strong>最优无差拍补偿（Deadbeat, $\alpha &#x3D; 0$）</strong>：如右图绿色波形所示，<strong>当取 $m_c &#x3D; m_2$ 时，分子直接归零——任何初始电流扰动只需 1 个开关周期就能彻底消除！</strong>（工程上通常取 $m_c &#x3D; 0.7,m_2 \sim 1.0,m_2$，避免过度补偿使 PCMC 退化回 VMC）。</li></ol><hr><h2 id="三、TI-C2000-硬件落地：CMPSS-内部斜坡-前沿消隐-ePWM-CBC"><a href="#三、TI-C2000-硬件落地：CMPSS-内部斜坡-前沿消隐-ePWM-CBC" class="headerlink" title="三、TI C2000 硬件落地：CMPSS 内部斜坡 + 前沿消隐 + ePWM CBC"></a>三、TI <code>C2000</code> 硬件落地：<code>CMPSS</code> 内部斜坡 + 前沿消隐 + <code>ePWM CBC</code></h2><p>做数字 PCMC 有一个绝对底线：<strong>绝对不能用软件 ADC 采样在中断里关断 PWM！</strong> ADC 转换加中断响应动辄几百纳秒到数微秒，高频下根本来不及，必须使用 MCU 片上 <strong>高速模拟比较器 + 硬件斜坡发生器（如 TI <code>C2000</code> 的 <code>CMPSS</code> 或 <code>STM32G4</code> 的 <code>COMP + DAC + HRTIM</code>）</strong>。</p><p><img src="/2026/12/24/digital-power-pcmc-slope-compensation/fig3_c2000_cmpss_ramp_pipeline.png" alt="TI C2000 CMPSS 内部斜坡发生器与前沿消隐硬件流水线"></p><p>在 <code>C2000</code>（如 F280049 &#x2F; F28379D &#x2F; F280039）中，配置硬件 PCMC 的核心寄存器链路如下：</p><figure class="highlight c"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br><span class="line">20</span><br><span class="line">21</span><br><span class="line">22</span><br><span class="line">23</span><br><span class="line">24</span><br><span class="line">25</span><br><span class="line">26</span><br><span class="line">27</span><br><span class="line">28</span><br><span class="line">29</span><br><span class="line">30</span><br></pre></td><td class="code"><pre><span class="line"><span class="comment">// 以 TI C2000 DriverLib 为例：配置 CMPSS1 内部斜坡发生器 + ePWM1 同步清零</span></span><br><span class="line"><span class="type">void</span> <span class="title function_">Init_PCMC_CMPSS1</span><span class="params">(<span class="type">uint16_t</span> ramp_dec_val)</span></span><br><span class="line">&#123;</span><br><span class="line">    <span class="comment">// 1. 使能 CMPSS1 及其内部 12-bit DAC（VDDA 为基准）</span></span><br><span class="line">    CMPSS_enableModule(CMPSS1_BASE);</span><br><span class="line">    CMPSS_configHighComparator(CMPSS1_BASE, CMPSS_INSRC_DAC);</span><br><span class="line"></span><br><span class="line">    <span class="comment">// 2. 配置 DAC 使用内部斜坡发生器输出（RAMPSTS 减去 RAMPDECVAL）</span></span><br><span class="line">    CMPSS_configDAC(CMPSS1_BASE,</span><br><span class="line">                    CMPSS_DACVAL_PWMSYNC | CMPSS_DACREF_VDDA | CMPSS_DACSRC_RAMP);</span><br><span class="line"></span><br><span class="line">    <span class="comment">// 3. 设置斜坡下降速率 (RAMPDECVAL) 与延迟，并绑定 ePWM1 SYNCPER 同步清零</span></span><br><span class="line">    <span class="comment">//    注：RAMPDECVAL = 期望斜坡压降(counts) / 周期时钟数，需按 mc = (0.7~1.0)*m2 折算</span></span><br><span class="line">    CMPSS_configRamp(CMPSS1_BASE,</span><br><span class="line">                     <span class="number">0</span>,                 <span class="comment">// maxRampVal: 运行时由电压外环动态写入 RAMPMAXREFS</span></span><br><span class="line">                     ramp_dec_val,      <span class="comment">// decrementVal: 每个 SYSCLK 递减步长</span></span><br><span class="line">                     <span class="number">0</span>,                 <span class="comment">// delayVal: 同步后延迟</span></span><br><span class="line">                     <span class="number">1</span>,                 <span class="comment">// pwmSyncSrc: 选择 ePWM1SYNCPER</span></span><br><span class="line">                     <span class="literal">true</span>);             <span class="comment">// useRampValShdw: 开启影子寄存器同步更新</span></span><br><span class="line"></span><br><span class="line">    <span class="comment">// 4. 数字滤波抗毛刺，再经 ePWM X-BAR 路由到 DCxEVT2 触发 CBC 逐周期关断</span></span><br><span class="line">    CMPSS_configFilterHigh(CMPSS1_BASE, <span class="number">1</span>, <span class="number">3</span>, <span class="number">2</span>); <span class="comment">// 3选2表决滤波</span></span><br><span class="line">    CMPSS_configOutputsHigh(CMPSS1_BASE, CMPSS_TRIP_FILTER | CMPSS_TRIPOUT_FILTER);</span><br><span class="line">&#125;</span><br><span class="line"></span><br><span class="line"><span class="comment">// 电压外环 ISR 中更新峰值电流指令 (只需写 RAMPMAXREFS 影子寄存器)</span></span><br><span class="line"><span class="type">static</span> <span class="keyword">inline</span> <span class="type">void</span> <span class="title function_">Update_PCMC_Peak_Current</span><span class="params">(<span class="type">uint16_t</span> dac_peak_counts)</span></span><br><span class="line">&#123;</span><br><span class="line">    CMPSS_setMaxRampValue(CMPSS1_BASE, dac_peak_counts);</span><br><span class="line">&#125;</span><br></pre></td></tr></table></figure><h3 id="避坑必看：前沿消隐窗口（Blanking-Window）"><a href="#避坑必看：前沿消隐窗口（Blanking-Window）" class="headerlink" title="避坑必看：前沿消隐窗口（Blanking Window）"></a>避坑必看：前沿消隐窗口（Blanking Window）</h3><p>MOSFET 或 SiC 开通瞬间，由于原副边寄生电容与反向恢复电荷，电流采样电阻或电流互感器（CT）上会出现一个极窄（$100\sim 300\text{ ns}$）的高频尖峰。如果不做屏蔽，<code>CMPSS</code> 会在开通瞬间立刻误翻转导致最小占空比锁死！</p><p>工程上必须在 <code>ePWM</code> 数字比较子模块（DC Submodule）中开启 <strong>Event Filtering Blanking Window</strong>：在 <code>CTR = 0</code>（PWM 开通时刻）起设置 $200\sim 300\text{ ns}$ 的硬件消隐窗口，直接屏蔽这段时间内的比较器翻转事件，之后再交由 <code>DCxEVT2</code> 执行干净的逐周期关断（CBC）。</p><hr><h2 id="总结与系列前作联动"><a href="#总结与系列前作联动" class="headerlink" title="总结与系列前作联动"></a>总结与系列前作联动</h2><ol><li><strong>为什么用 PCMC</strong>：功率级降为一阶、自带输入电压前馈与纳秒级逐周期限流；</li><li><strong>为什么加斜坡补偿</strong>：$D &gt; 0.5$ 时 $m_2 &gt; m_1$ 会把电流扰动反向放大成 $f_s&#x2F;2$ 次谐波振荡，必须满足 $m_c &gt; 0.5,m_2$（推荐 $0.7\sim 1.0,m_2$）；</li><li><strong>固件落地要点</strong>：用 <code>CMPSS</code> 内部斜坡发生器 + <code>ePWM</code> 同步清零 + <strong>前沿消隐窗口（Blanking）</strong> 避开开通尖峰。</li></ol><p>相关前作联动：</p><ul><li><a href="https://ljj897.github.io/2026/12/19/digital-power-s-to-z-discretization-bode/">数字电源环路离散化与 Bode 图整定实战：S 域 → Z 域 3P3Z</a></li><li><a href="https://ljj897.github.io/2026/11/29/digital-power-anti-windup-pid/">数字电源抗积分饱和 PID 实战：位置式 vs 增量式</a></li><li><a href="https://ljj897.github.io/2026/12/05/sic-gan-gate-drive-miller-clamp/">SiC&#x2F;GaN 门极驱动实战：米勒钳位与 Kelvin 源极</a></li></ul>]]></content>
+      
+      
+      <categories>
+          
+          <category> 硬件与电力电子 </category>
+          
+      </categories>
+      
+      
+        <tags>
+            
+            <tag> 数字电源 </tag>
+            
+            <tag> C2000 </tag>
+            
+            <tag> 峰值电流控制 </tag>
+            
+            <tag> 斜坡补偿 </tag>
+            
+            <tag> 次谐波振荡 </tag>
+            
+            <tag> CMPSS </tag>
+            
+        </tags>
+      
+    </entry>
+    
+    
+    
+    <entry>
       <title>三相并网与储能 PCS 核心控制：dq 旋转坐标系解耦、VSG 虚拟同步机与离并网无缝切换</title>
       <link href="/2026/12/23/three-phase-pcs-dq-vsg-grid-switching/"/>
       <url>/2026/12/23/three-phase-pcs-dq-vsg-grid-switching/</url>
@@ -20,9 +55,9 @@
       
         <tags>
             
-            <tag> 储能PCS </tag>
-            
             <tag> C2000 </tag>
+            
+            <tag> 储能PCS </tag>
             
             <tag> 三相并网 </tag>
             
@@ -127,6 +162,8 @@
             
             <tag> 数字电源 </tag>
             
+            <tag> C2000 </tag>
+            
             <tag> DAB双有源桥 </tag>
             
             <tag> 移相控制 </tag>
@@ -134,8 +171,6 @@
             <tag> 软开关ZVS </tag>
             
             <tag> 储能PCS </tag>
-            
-            <tag> C2000 </tag>
             
         </tags>
       
@@ -197,6 +232,8 @@
             
             <tag> 数字电源 </tag>
             
+            <tag> 双闭环控制 </tag>
+            
             <tag> 开关电源 </tag>
             
             <tag> 图腾柱PFC </tag>
@@ -204,8 +241,6 @@
             <tag> GaN </tag>
             
             <tag> 过零畸变 </tag>
-            
-            <tag> 双闭环控制 </tag>
             
         </tags>
       
@@ -335,9 +370,9 @@
       
         <tags>
             
-            <tag> C2000 </tag>
-            
             <tag> STM32G4 </tag>
+            
+            <tag> C2000 </tag>
             
             <tag> SVPWM </tag>
             
@@ -374,9 +409,9 @@
             
             <tag> 数字电源 </tag>
             
-            <tag> C2000 </tag>
-            
             <tag> STM32G4 </tag>
+            
+            <tag> C2000 </tag>
             
             <tag> 双闭环控制 </tag>
             
@@ -551,13 +586,13 @@
             
             <tag> 数字电源 </tag>
             
-            <tag> C2000 </tag>
-            
             <tag> PID控制 </tag>
             
             <tag> 抗积分饱和 </tag>
             
             <tag> STM32G4 </tag>
+            
+            <tag> C2000 </tag>
             
         </tags>
       
