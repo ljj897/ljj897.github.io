@@ -4,6 +4,41 @@
   
     
     <entry>
+      <title>两级式系统级联调：图腾柱 PFC + DAB/CLLC 协同、母线二次纹波抑制与软启动时序</title>
+      <link href="/2026/12/26/two-stage-pfc-dab-cllc-integration/"/>
+      <url>/2026/12/26/two-stage-pfc-dab-cllc-integration/</url>
+      
+        <content type="html"><![CDATA[<p>在前面的专题里，我们已经分别攻克了 <a href="https://ljj897.github.io/2026/12/07/digital-power-totem-pole-pfc/">图腾柱无桥 PFC</a>、<a href="https://ljj897.github.io/2026/12/06/digital-power-llc-resonant-converter/">LLC 谐振变换器</a> 与 <a href="https://ljj897.github.io/2026/12/12/digital-power-dab-phase-shift-control/">DAB 双有源全桥</a>。但做过车载充电机（OBC）、充电桩模块或光储混合逆变器的工程师都知道一个扎心规律：</p><blockquote><p><strong>单级带电子负载各自跑得稳如泰山，一旦把“前级 PFC + 后级 DAB&#x2F;CLLC”真正串在一起，轻则输入电流 THD 飙升，重则甩载瞬间母线飙到 $450\text{ V}$ 炸 OVP、或者两级之间发生低频耦合振荡！</strong></p></blockquote><p>今天我们把两级式系统联调最核心的 <strong>四大系统级工程问题</strong>——<strong>协同架构</strong>、**$100\text{ Hz}$ 陷波器<strong>、</strong>功率前馈与 Middlebrook 稳定性**，以及 <strong>上下电握手时序</strong>——一次讲透。</p><hr><h2 id="一、两级式系统全架构：谁管什么，怎么握手？"><a href="#一、两级式系统全架构：谁管什么，怎么握手？" class="headerlink" title="一、两级式系统全架构：谁管什么，怎么握手？"></a>一、两级式系统全架构：谁管什么，怎么握手？</h2><p>在 $3.3\text{ kW}\sim 11\text{ kW}$ 双向 OBC 或光储系统中，前级图腾柱 PFC 与后级隔离 DC-DC（DAB &#x2F; CLLC）通过中间直流母线（<code>DC-Link</code>，典型 $400\text{ V}$）连接，既可以是两颗独立 MCU 通过高速 CAN&#x2F;UART 握手，也可以是单颗高性能 <code>C2000</code>（如 F28379D 双核）同时控制两级：</p><p><img src="/2026/12/26/two-stage-pfc-dab-cllc-integration/fig1_two_stage_obc_architecture.png" alt="两级式双向 OBC 与储能系统全架构及协同控制链路"></p><p>两级分工非常明确：</p><ul><li><strong>前级 PFC</strong>：死守高功率因数（$\text{PF} &gt; 0.99$）与低谐波输入电流（$\text{THD} &lt; 3%$），并把 $V_{\text{bus}}$ 稳在 $400\text{ V}$（反向馈电时由后级稳母线、前级并网逆变）；</li><li><strong>后级 DAB&#x2F;CLLC</strong>：根据 BMS 指令做恒流（CC）&#x2F; 恒压（CV）充电，并在上电、故障、甩载瞬间与前级实时协同。</li></ul><hr><h2 id="二、母线-100-text-Hz-二次纹波抑制：为什么必须加数字陷波器（Notch-Filter）？"><a href="#二、母线-100-text-Hz-二次纹波抑制：为什么必须加数字陷波器（Notch-Filter）？" class="headerlink" title="二、母线 $100\text{ Hz}$ 二次纹波抑制：为什么必须加数字陷波器（Notch Filter）？"></a>二、母线 $100\text{ Hz}$ 二次纹波抑制：为什么必须加数字陷波器（Notch Filter）？</h2><p>单相电网输入功率是按 $2\omega_0$ 脉动的：$p_{\text{ac}}(t) &#x3D; P_o(1 - \cos 2\omega_0 t)$，而输出给电池的功率几乎恒定。这导致 $400\text{ V}$ 直流母线上必然叠加一个 <strong>$100\text{ Hz}$（北美 $120\text{ Hz}$）的二次电压纹波</strong>（峰峰值通常 $10\sim 25\text{ V}$）。</p><p>如果把带 $100\text{ Hz}$ 纹波的 $V_{\text{bus}}$ 直接送进 PFC 电压外环 PI：</p><ul><li>外环输出的电流幅值指令 $I_{\text{ref}}$ 就会混入 $100\text{ Hz}$ 波动；</li><li>$100\text{ Hz}$ 分量乘以 $50\text{ Hz}$ 正弦基准 $\sin(\omega_0 t)$，根据积化和差公式，<strong>直接在交流输入电流里制造出剧烈的 $150\text{ Hz}$（3 次谐波）畸变！</strong></li></ul><p>传统做法是把 PFC 电压环带宽死死压到 $8\sim 12\text{ Hz}$，但代价是动态响应极慢。工程上更优雅的解法是在采样路径中串联一个 <strong>精准调谐在 $100\text{ Hz}$ 的 2P2Z 数字陷波器</strong>（利用我们在 <a href="https://ljj897.github.io/2026/12/19/digital-power-s-to-z-discretization-bode/">第 14 期</a> 推导过的预畸变 Tustin 离散化）：</p><p><img src="/2026/12/26/two-stage-pfc-dab-cllc-integration/fig2_100hz_ripple_notch_filter.png" alt="100Hz 数字陷波器幅频特性与 PFC 输入电流 THD 改善对比"></p><p>从左图可以看到，在 $100\text{ Hz}$ 处精准衰减 $-33.5\text{ dB}$，而对 $10\sim 30\text{ Hz}$ 低频带宽几乎零影响；右图交流输入电流 THD 直接从 $16%$ 压降到 $2.5%$ 以内！</p><h3 id="可直接复用的-100-Hz-预畸变陷波器-C-代码（20-kHz-环路频率）"><a href="#可直接复用的-100-Hz-预畸变陷波器-C-代码（20-kHz-环路频率）" class="headerlink" title="可直接复用的 100 Hz 预畸变陷波器 C 代码（20 kHz 环路频率）"></a>可直接复用的 <code>100 Hz</code> 预畸变陷波器 C 代码（<code>20 kHz</code> 环路频率）</h3><figure class="highlight c"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br><span class="line">20</span><br><span class="line">21</span><br><span class="line">22</span><br><span class="line">23</span><br><span class="line">24</span><br><span class="line">25</span><br><span class="line">26</span><br><span class="line">27</span><br><span class="line">28</span><br></pre></td><td class="code"><pre><span class="line"><span class="comment">// H(s) = (s^2 + 2*z1*w0*s + w0^2) / (s^2 + 2*z2*w0*s + w0^2)</span></span><br><span class="line"><span class="comment">// f0 = 100 Hz, fs = 20 kHz, z1 = 0.015 (陷波深度 -33.5dB), z2 = 0.707</span></span><br><span class="line"><span class="keyword">typedef</span> <span class="class"><span class="keyword">struct</span> &#123;</span></span><br><span class="line">    <span class="type">float</span> b0, b1, b2;</span><br><span class="line">    <span class="type">float</span> a1, a2;      <span class="comment">// 差分方程减号约定：y[n] = b0*x[n] + ... - a1*y[n-1] - a2*y[n-2]</span></span><br><span class="line">    <span class="type">float</span> x1, x2;</span><br><span class="line">    <span class="type">float</span> y1, y2;</span><br><span class="line">&#125; NotchFilter_2P2Z_t;</span><br><span class="line"></span><br><span class="line"><span class="type">void</span> <span class="title function_">Init_Notch100Hz_20kHz</span><span class="params">(NotchFilter_2P2Z_t *f)</span></span><br><span class="line">&#123;</span><br><span class="line">    <span class="comment">// 由 Pre-warped Tustin 在 w0 = 2*PI*100 处预畸变算得系数</span></span><br><span class="line">    f-&gt;b0 =  <span class="number">0.98945f</span>;</span><br><span class="line">    f-&gt;b1 = <span class="number">-1.97793f</span>;</span><br><span class="line">    f-&gt;b2 =  <span class="number">0.98851f</span>;</span><br><span class="line">    f-&gt;a1 = <span class="number">-1.97793f</span>;</span><br><span class="line">    f-&gt;a2 =  <span class="number">0.97796f</span>;</span><br><span class="line">    f-&gt;x1 = f-&gt;x2 = f-&gt;y1 = f-&gt;y2 = <span class="number">0.0f</span>;</span><br><span class="line">&#125;</span><br><span class="line"></span><br><span class="line"><span class="type">static</span> <span class="keyword">inline</span> <span class="type">float</span> <span class="title function_">Run_Notch100Hz</span><span class="params">(NotchFilter_2P2Z_t *f, <span class="type">float</span> x_now)</span></span><br><span class="line">&#123;</span><br><span class="line">    <span class="type">float</span> y = f-&gt;b0 * x_now + f-&gt;b1 * f-&gt;x1 + f-&gt;b2 * f-&gt;x2</span><br><span class="line">              - f-&gt;a1 * f-&gt;y1 - f-&gt;a2 * f-&gt;y2;</span><br><span class="line">    f-&gt;x2 = f-&gt;x1; f-&gt;x1 = x_now;</span><br><span class="line">    f-&gt;y2 = f-&gt;y1; f-&gt;y1 = y;</span><br><span class="line">    <span class="keyword">return</span> y;</span><br><span class="line">&#125;</span><br></pre></td></tr></table></figure><hr><h2 id="三、甩载过冲与-Middlebrook-级联稳定性：后级功率前馈怎么加？"><a href="#三、甩载过冲与-Middlebrook-级联稳定性：后级功率前馈怎么加？" class="headerlink" title="三、甩载过冲与 Middlebrook 级联稳定性：后级功率前馈怎么加？"></a>三、甩载过冲与 Middlebrook 级联稳定性：后级功率前馈怎么加？</h2><p>把 $100\text{ Hz}$ 纹波隔离后，紧接着会遇到第二个大坑：<strong>后级 DAB&#x2F;CLLC 突然从 $3.3\text{ kW}$ 满载甩载到空载，前级 PFC 电压外环来不及收电流，多出来的能量瞬间把 $400\text{ V}$ 母线电容冲到 $450\text{ V}+$，直接触发 OVP 保护甚至炸穿电容！</strong></p><p><img src="/2026/12/26/two-stage-pfc-dab-cllc-integration/fig3_load_feedforward_middlebrook.png" alt="后级突卸满载时母线过冲对比与 Middlebrook 级联阻抗判据"></p><h3 id="1-解法：后级功率前馈（Load-Power-Feedforward）"><a href="#1-解法：后级功率前馈（Load-Power-Feedforward）" class="headerlink" title="1. 解法：后级功率前馈（Load Power Feedforward）"></a>1. 解法：后级功率前馈（Load Power Feedforward）</h3><p>后级控制器在算完电池电流&#x2F;移相角后，早已知道自己这一拍要抽走多少功率 $P_{\text{load}} &#x3D; V_{\text{bat}} \cdot I_{\text{bat}}$。直接把等效前馈电流幅值：<br>$$I_{\text{ff,rms}} &#x3D; \frac{P_{\text{load}}}{\eta \cdot V_{\text{ac,rms}}}$$<br>实时叠加上 PFC 电压外环的输出上！<strong>不等母线电压跌落或飙升，前级电流指令就已经同步跟着后级功率增减</strong>，如左图绿色曲线所示，甩载过冲从 $52\text{ V}$ 直接压低到 $12\text{ V}$ 以内。</p><h3 id="2-Middlebrook-级联阻抗稳定判据"><a href="#2-Middlebrook-级联阻抗稳定判据" class="headerlink" title="2. Middlebrook 级联阻抗稳定判据"></a>2. Middlebrook 级联阻抗稳定判据</h3><p>后级闭环稳压的 DC-DC 在低频段表现为<strong>恒功率负载（CPL, Constant Power Load）</strong>——电压越低电流越大，等效呈现<strong>负输入电阻</strong> $R_{\text{in}} &#x3D; -\frac{V_{\text{bus}}^2}{P}$！<br>根据 <strong>Middlebrook 判据</strong>，两级级联不振荡的充要条件是全频段满足：<br>$$|Z_{\text{out,PFC}}(j\omega)| \ll |Z_{\text{in,DCDC}}(j\omega)|$$<br>工程落地就两条：<strong>（1）母线电解电容 $C_{\text{bus}}$ 不能省过头</strong>（拉低中高频 $|Z_{\text{out,PFC}}|$ 谐振峰）；<strong>（2）前级母线电压环带宽与后级环路带宽错开至少 $5\sim 10$ 倍</strong>。</p><hr><h2 id="四、工业级上电软启动与掉电防反灌时序"><a href="#四、工业级上电软启动与掉电防反灌时序" class="headerlink" title="四、工业级上电软启动与掉电防反灌时序"></a>四、工业级上电软启动与掉电防反灌时序</h2><p>两级系统最容易烧整流桥、烧继电器触点的时刻，就是上电和掉电瞬间。标准工业级时序必须严格遵守 4 个阶段：</p><p><img src="/2026/12/26/two-stage-pfc-dab-cllc-integration/fig4_two_stage_startup_sequence.png" alt="两级式系统工业级上电软启动与握手时序图"></p><ol><li><strong><code>T0</code> 自检</strong>：确认辅助电源、NTC 温度、母线采样零偏正常，<strong>此时所有 PWM 封波，旁路继电器断开</strong>；</li><li><strong><code>T1</code> 预充限流</strong>：交流接触器吸合，电流通过串联的 <strong>PTC&#x2F;NTC 预充电阻</strong> 给母线电容慢充，把浪涌电流死死压在 $12\text{ A}$ 以内；当 $V_{\text{bus}}$ 充到 $\ge 0.85 \times V_{\text{ac,peak}}$（约 $265\text{ V}$）后，<strong>先闭合旁路继电器把预充电阻短接</strong>（带载后绝不能让大电流长期流过预充电阻！）；</li><li><strong><code>T2</code> PFC 软启动升压</strong>：前级 PFC 使能，将 $V_{\text{bus}}$ 沿斜坡从 $311\text{ V}$ 软启升压至 $400\text{ V}$ 并稳定；</li><li><strong><code>T3</code> 握手后级带载</strong>：前级置位 <code>PFC_OK = 1</code>，后级 DAB&#x2F;CLLC 收到握手信号后才允许解除封波、软启动向电池充电；</li><li><strong>掉电与故障时序（反序执行！）</strong>：<strong>必须先封锁后级 DAB&#x2F;CLLC，延迟 $1\sim 2\text{ ms}$ 再封锁前级 PFC</strong>（若反向能量馈电中先封前级、后级还在往母线灌能量，母线瞬间过压炸机！）。</li></ol><hr><h2 id="五、两级式系统联调核对表（Checklist）"><a href="#五、两级式系统联调核对表（Checklist）" class="headerlink" title="五、两级式系统联调核对表（Checklist）"></a>五、两级式系统联调核对表（Checklist）</h2><table><thead><tr><th align="left">联调阶段</th><th align="left">核心检查项</th><th align="left">工程标准 &#x2F; 阈值</th><th align="left">常见踩坑</th></tr></thead><tbody><tr><td align="left"><strong>预充与继电器</strong></td><td align="left">旁路继电器吸合条件</td><td align="left">$V_{\text{bus}} \ge 0.85,V_{\text{ac,peak}}$ 且稳定 $20\text{ ms}$</td><td align="left">没等预充完就吸合继电器，触点拉弧粘连</td></tr><tr><td align="left"><strong>纹波隔离</strong></td><td align="left">PFC 电压环 <code>100Hz</code> 陷波</td><td align="left">$100\text{ Hz}$ 衰减 $&gt;30\text{ dB}$</td><td align="left">采样率变化未重算 Pre-warped 系数导致频偏</td></tr><tr><td align="left"><strong>动态防过冲</strong></td><td align="left">后级功率前馈 <code>I_ff</code></td><td align="left">满载甩空载过冲 $&lt; 15\text{ V}$</td><td align="left">通信延迟过大（$&gt;5\text{ ms}$）削弱前馈效果</td></tr><tr><td align="left"><strong>级联稳定性</strong></td><td align="left">Middlebrook 阻抗比</td><td align="left">$|Z_{\text{out,PFC}}| &lt; 0.5,|Z_{\text{in,DCDC}}|$</td><td align="left">$C_{\text{bus}}$ 过小导致轻&#x2F;重载切入低频振荡</td></tr><tr><td align="left"><strong>掉电&#x2F;故障顺序</strong></td><td align="left">封波先后顺序</td><td align="left">充电先封后级；馈电先封前级</td><td align="left">能量无处泄放把母线电容冲爆</td></tr></tbody></table><hr><h2 id="系列前作联动"><a href="#系列前作联动" class="headerlink" title="系列前作联动"></a>系列前作联动</h2><ul><li>前级单相无桥 PFC：<a href="https://ljj897.github.io/2026/12/07/digital-power-totem-pole-pfc/">数字电源图腾柱无桥 PFC 实战</a></li><li>后级双向隔离 DAB：<a href="https://ljj897.github.io/2026/12/12/digital-power-dab-phase-shift-control/">双向隔离 DC-DC 核心：DAB 双有源桥移相控制与 ZVS</a></li><li>硬件防炸机与状态机：<a href="https://ljj897.github.io/2026/12/25/digital-power-hardware-protection-hiccup/">数字电源硬核防炸机：CMPSS 硬件封波与打嗝状态机</a></li></ul>]]></content>
+      
+      
+      <categories>
+          
+          <category> 硬件与电力电子 </category>
+          
+      </categories>
+      
+      
+        <tags>
+            
+            <tag> DAB双有源桥 </tag>
+            
+            <tag> 图腾柱PFC </tag>
+            
+            <tag> 两级式架构 </tag>
+            
+            <tag> 陷波器 </tag>
+            
+            <tag> 软启动 </tag>
+            
+            <tag> 车载充电机OBC </tag>
+            
+        </tags>
+      
+    </entry>
+    
+    
+    
+    <entry>
       <title>数字电源硬核防炸机：CMPSS 硬件封波、故障录波与打嗝 (Hiccup) 保护状态机</title>
       <link href="/2026/12/25/digital-power-hardware-protection-hiccup/"/>
       <url>/2026/12/25/digital-power-hardware-protection-hiccup/</url>
@@ -22,6 +57,8 @@
             
             <tag> 数字电源 </tag>
             
+            <tag> C2000 </tag>
+            
             <tag> 硬件保护 </tag>
             
             <tag> CMPSS </tag>
@@ -29,8 +66,6 @@
             <tag> 打嗝保护 </tag>
             
             <tag> 故障录波 </tag>
-            
-            <tag> C2000 </tag>
             
         </tags>
       
@@ -57,9 +92,9 @@
             
             <tag> 数字电源 </tag>
             
-            <tag> CMPSS </tag>
-            
             <tag> C2000 </tag>
+            
+            <tag> CMPSS </tag>
             
             <tag> 峰值电流控制 </tag>
             
@@ -267,9 +302,9 @@
             
             <tag> 数字电源 </tag>
             
-            <tag> 开关电源 </tag>
-            
             <tag> 双闭环控制 </tag>
+            
+            <tag> 开关电源 </tag>
             
             <tag> 图腾柱PFC </tag>
             
@@ -405,9 +440,9 @@
       
         <tags>
             
-            <tag> C2000 </tag>
-            
             <tag> STM32G4 </tag>
+            
+            <tag> C2000 </tag>
             
             <tag> SVPWM </tag>
             
@@ -444,9 +479,9 @@
             
             <tag> 数字电源 </tag>
             
-            <tag> C2000 </tag>
-            
             <tag> STM32G4 </tag>
+            
+            <tag> C2000 </tag>
             
             <tag> 双闭环控制 </tag>
             
@@ -621,13 +656,13 @@
             
             <tag> 数字电源 </tag>
             
-            <tag> C2000 </tag>
-            
             <tag> PID控制 </tag>
             
             <tag> 抗积分饱和 </tag>
             
             <tag> STM32G4 </tag>
+            
+            <tag> C2000 </tag>
             
         </tags>
       
